@@ -2192,7 +2192,7 @@ export interface FreeWorld {
   /** Lamps and signs that flare after dark. */
   glows?: { x: number; y: number; z: number; color: number; size: number }[];
   /** How loud the surf is here, 0 to 1. */
-  roar?(): number;
+  roar?(z?: number): number;
   /** Water thrown up where a bike goes in, at (x, z). `power` is 0 to 1. */
   splash?(x: number, z: number, power?: number): void;
   /** Height of the water surface, where a world has rideable water. */

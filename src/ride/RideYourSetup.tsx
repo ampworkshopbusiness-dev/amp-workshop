@@ -128,6 +128,7 @@ import { COUNTDOWN, DEEDS, TIMES, type Setup, type Tape, type TimeOfDay } from "
 import { decodeBuild, encodeBuild } from "../lib/buildShare";
 import { useMyProfile } from "../lib/progress";
 import { racers } from "../data/racers";
+import { GET_UP, rising, newWalker, stepWalker, type FootGround, type Walker } from "./walker";
 import { amHost, createTape, fetchTape, hangUp, hearGo, join, keptRoom, linkFor, liveNow, others, setRoom, sharedPlace, takeDeeds, tapeAt, tellDeed, tellDone, tellPlace, tellPose, together, useLive } from "./live";
 import { createBeacon, createRiders, type Shown } from "./riders";
 import { ChallengeButton, LivePanel, RoomList } from "./LivePanel";
@@ -145,6 +146,7 @@ import { createRivalMeshes } from "./course/rivalMeshes";
 import type { CourseWorld } from "./course/world";
 import * as Drag from "./drag/layout";
 import { SHELF, shelfAt } from "./drag/overlooks";
+import { holdAtRiver, inRiver } from "./drag/river";
 import { createBikeFleet } from "./npcBikes";
 import { createMissions, type MissionEvent, type MissionSave, type Missions } from "./city/missions";
 import { createPickups } from "./city/pickups";
@@ -515,6 +517,9 @@ const FEET_PER_M = 3.28084;
 const cardName = (raw: string): string =>
   (raw.match(/Renderer: ([^,(]+)/)?.[1] ?? raw.match(/ANGLE \([^,]+, ([^,(]+)/)?.[1] ?? raw).replace(/Direct3D.*|\/PCIe.*|OpenGL.*/, "").trim();
 
+/** Keeps what is on the display when nothing in it changed, so the page is not drawn again for it mid-ride. */
+const unlessSame = <X,>(next: X) => (was: X): X => (JSON.stringify(was) === JSON.stringify(next) ? was : next);
+
 export default function RideYourSetup({ choices, onExit, start, how }: { choices: BuildChoices; onExit: () => void; start?: RideMap; how?: RideHow }) {
   /* Still in a room after changing the bike: straight back to it. */
   const [room] = useState(keptRoom);
@@ -813,9 +818,12 @@ function Ride({
   const burnBoxRef = useRef<HTMLDivElement | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState(false);
-  const veilRef = useRef<HTMLDivElement | null>(null);
   /** Set by the Respawn button or its key, read by the ride on its next picture. */
-  const respawnRef = useRef(false);
+  const newBikeRef = useRef(false);
+  const mountRef = useRef(false);
+  const jumpRef = useRef(false);
+  /** Off the bike or about to be: "stop" can get off, "walk" is on foot, "near" can reach the bike, "over" is a level ended by a crash. */
+  const [foot, setFoot] = useState<"" | "stop" | "walk" | "near" | "over">("");
   /** The blue under-water tint over the view; on while the camera is below the sea. */
   const waterRef = useRef<HTMLDivElement | null>(null);
   /** Water and mud thrown onto the first-person view: it sticks to the screen and dries away. */
@@ -1152,9 +1160,19 @@ function Ride({
         if (!e.repeat) togglePause();
         return;
       }
-      if (rootRef.current?.hasAttribute("data-down") && (k === "r" || k === "R" || k === "Enter" || k === " ")) {
+      if (rootRef.current?.hasAttribute("data-down") && (k === "r" || k === "R")) {
         e.preventDefault();
-        if (!e.repeat) respawnRef.current = true;
+        if (!e.repeat) newBikeRef.current = true;
+        return;
+      }
+      if (k === "f" || k === "F") {
+        e.preventDefault();
+        if (!e.repeat) mountRef.current = true;
+        return;
+      }
+      if (k === " " && rootRef.current?.hasAttribute("data-foot")) {
+        e.preventDefault();
+        if (!e.repeat) jumpRef.current = true;
         return;
       }
       if (!inTown && (k === "r" || k === "R")) {
@@ -1164,7 +1182,7 @@ function Ride({
       }
       if (k === "c" || k === "C") {
         e.preventDefault();
-        if (!e.repeat) setCameraMode((m) => (m === "third" ? "first" : "third"));
+        if (!e.repeat && !rootRef.current?.hasAttribute("data-foot")) setCameraMode((m) => (m === "third" ? "first" : "third"));
         return;
       }
       if (k === "n" || k === "N") {
@@ -1641,7 +1659,7 @@ function Ride({
       const paintSplats = (dt: number) => {
         /* At speed the wind strips it off. */
         const mph = mphOf(state.speedMps);
-        lens.draw(splatRef.current, dt, cameraRef.current === "first" && !prefersStill(), mph > 55 ? 1 + (mph - 55) / 9 : 1);
+        lens.draw(splatRef.current, dt, cameraRef.current === "first" && !under && !prefersStill(), mph > 55 ? 1 + (mph - 55) / 9 : 1);
       };
       let safe = { x: world.spawn.x, z: world.spawn.z, yaw: world.spawn.yaw };
       let safeHintY = 0.5;
@@ -1734,13 +1752,12 @@ function Ride({
       let towWant = 0;
       /* Knocks for the camera, and moments the ride runs slower than the clock. */
       let jolt = 0;
-      /* Public roads have potholes and patches. The race tracks are looked after. */
+      /* Public roads have old tar patches. The race tracks are looked after. */
       const roadMarks = inTown || isClimb || isDrag ? createRoadMarks(T, scene, { heightAt: (x, z, y) => world.heightAt(x, z, y), isRoad: (x, z, y) => world.surfaceAt(x, z, y) === "road" }) : null;
       roadMarks?.step(world.spawn.x, world.heightAt(world.spawn.x, world.spawn.z) + 0.6, world.spawn.z);
       /* How the rider's head and the chase camera ride over what the wheels hit. */
       const [heave, nod, rock] = [newSway(), newSway(), newSway()];
       let [lastX, lastZ] = [0, 0];
-      let knock = 0;
       let slowFor = 0;
       let slowTo = 1;
       const slow = (secs: number, to: number) => {
@@ -1785,6 +1802,8 @@ function Ride({
         sunlight.show(!on);
         if (on === under) return;
         under = on;
+        /* Hardly any sun gets down there, so the shadows hold as they were instead of being drawn again every picture. */
+        renderer.shadowMap.autoUpdate = !on;
         audio.setUnderwater(on);
         const el = waterRef.current;
         if (el) {
@@ -1797,7 +1816,7 @@ function Ride({
         wetCheck();
         const at = performance.now();
         paintSplats((at - drawnAt) / 1000);
-        const { x, y, z } = bikeRoot.position;
+        const { x, y, z } = me ?? bikeRoot.position;
         lampShadows.step(x, y, z, Math.min(0.1, (at - drawnAt) / 1000));
         sunlight.step(x, y, z, camera, Math.min(0.1, (at - drawnAt) / 1000));
         drawnAt = at;
@@ -1923,23 +1942,35 @@ function Ride({
       /* Crash state: the bike tumbles by itself (no rider avatar), then lies there until the rider asks to get up. */
       let crashing = false;
       let crashT = 0;
-      /** Seconds since the rider asked to get up, or -1 while nobody has. */
-      let rising = -1;
+      /** On foot, with the bike left standing or lying somewhere. */
+      let me: Walker | null = null;
+      /** The bike left behind has fallen over, or was crashed. Otherwise it is on its stand. */
+      let fallen = false;
+      /** This try at a level ended in a crash, so the next bike waits at the start line. */
+      let tryOver = false;
+      let footShown = "";
+      const showFoot = (now: "" | "stop" | "walk" | "near" | "over") => {
+        if (now !== footShown) setFoot((footShown = now) as typeof now);
+      };
       /** The sea has already been hit in this tumble, so it splashes once. */
       let splashed = false;
       const goDown = () => {
         crashing = true;
         splashed = false;
         crashT = 0;
-        rising = -1;
-        respawnRef.current = false;
+        newBikeRef.current = mountRef.current = jumpRef.current = false;
+        showFoot("");
         if (burnBoxRef.current) for (const k of ["line", "on"]) flag(burnBoxRef.current, k, "0");
         rootEl?.setAttribute("data-down", "");
       };
       const getUp = () => {
         crashing = false;
+        me = null;
+        fallen = tryOver = false;
+        newBikeRef.current = mountRef.current = jumpRef.current = false;
+        showFoot("");
         rootEl?.removeAttribute("data-down");
-        if (veilRef.current) flag(veilRef.current, "on", "0");
+        rootEl?.removeAttribute("data-foot");
         testNotes.crash = "";
         setCrash(false);
       };
@@ -1996,7 +2027,7 @@ function Ride({
         solid: (x, z, y) => crashSolid(x, z, y, y - 0.4),
         movers: (x, z) => crashMovers(x, z),
       });
-      const thrown = { off: false, pitch: 0, roll: 0, eye: new T.Vector3() };
+      const thrown = { off: false, pitch: 0, roll: 0, eye: new T.Vector3(), from: new T.Vector3(), look: new T.Quaternion() };
       const camPos = new T.Vector3();
       const camLook = new T.Vector3();
       const fpBar = new T.Vector3();
@@ -2062,6 +2093,17 @@ function Ride({
         } else showToast(c.late);
       };
 
+      /** The bike as a loose body from here on, with the wheels the way they stand now. */
+      const letGo = (fx: number, fz: number) => {
+        const flat = bikeRoot.quaternion.clone().invert();
+        const wheelNow = (node: typeof rearWheel, fit: { radius: number; half: number } | undefined, radius: number): CrashWheel => ({
+          at: bikeRoot.worldToLocal(node.getWorldPosition(new T.Vector3())),
+          axle: new T.Vector3(0, 0, 1).applyQuaternion(node.getWorldQuaternion(new T.Quaternion())).applyQuaternion(flat).normalize(),
+          radius: (fit?.radius ?? radius) + 0.004,
+          half: fit?.half ?? 0.045,
+        });
+        bikeBody.start(bikeRoot, { x: -fx, z: -fz }, [wheelNow(rearWheel, built.fits?.rear, WHEEL_R), wheelNow(frontWheel, built.fits?.front, built.frontRadius)]);
+      };
       const startCrash = (
         speed: number,
         steerDir: number,
@@ -2127,14 +2169,7 @@ function Ride({
         bikeRoot.updateMatrixWorld(true);
         held.multiply(tilt.matrixWorld.clone().invert()).multiply(bikeRoot.matrixWorld).decompose(bikeRoot.position, bikeRoot.quaternion, bikeRoot.scale);
         bikeRoot.updateMatrixWorld(true);
-        const flat = bikeRoot.quaternion.clone().invert();
-        const wheelNow = (node: typeof rearWheel, fit: { radius: number; half: number } | undefined, radius: number): CrashWheel => ({
-          at: bikeRoot.worldToLocal(node.getWorldPosition(new T.Vector3())),
-          axle: new T.Vector3(0, 0, 1).applyQuaternion(node.getWorldQuaternion(new T.Quaternion())).applyQuaternion(flat).normalize(),
-          radius: (fit?.radius ?? radius) + 0.004,
-          half: fit?.half ?? 0.045,
-        });
-        bikeBody.start(bikeRoot, { x: -fx, z: -fz }, [wheelNow(rearWheel, built.fits?.rear, WHEEL_R), wheelNow(frontWheel, built.fits?.front, built.frontRadius)]);
+        letGo(fx, fz);
         /* The bike goes down but keeps going: it slides on at the speed it had, to the outside of
            the bend. Whatever it hits takes only the part of the speed that points into it. */
         const carry = Math.min(70, Math.max(2.6, state.speedMps));
@@ -2146,16 +2181,16 @@ function Ride({
           .copy(crashFw)
           .multiplyScalar(carry * (struck ? 0.85 : 0.95) + 0.8)
           .addScaledVector(crashRight, past)
-          .add(new T.Vector3(0, (struck ? 1.8 : 1) + Math.min(1.6, carry * 0.07), 0));
+          .add(new T.Vector3(0, (struck ? 2.3 : 1.2) + Math.min(2.4, carry * 0.1), 0));
         /* Into the sea the bike stops pushing forward and goes under. */
         if (kind === "water") bikeBody.vel.multiplyScalar(0.45).add(new T.Vector3(2.8, -3, 0));
         if (over) bikeBody.ang.copy(crashRight).multiplyScalar(2.2 + Math.min(1.4, carry * 0.08));
-        else bikeBody.ang.set(0, -steerDir * 1.6 - past * 0.12, 0).addScaledVector(crashFw, (steerDir ? Math.sign(steerDir) : flip) * (3.4 + Math.abs(chance) * 1.6)).addScaledVector(crashRight, struck || kind === "endo" || kind === "nosedive" ? -2.4 : 0);
+        else bikeBody.ang.set(0, -steerDir * 1.6 - past * 0.12, 0).addScaledVector(crashFw, (steerDir ? Math.sign(steerDir) : flip) * (3.8 + Math.abs(chance) * 1.8 + Math.min(2, carry * 0.07))).addScaledVector(crashRight, struck || kind === "endo" || kind === "nosedive" ? -2.4 : 0);
         if (kind === "water") bikeBody.ang.multiplyScalar(0.55);
         /* The rider: over the bars when the front stops, off the back when it loops, and down on the inside when it lets go. */
         const front = struck || kind === "endo" || kind === "nosedive";
-        thrown.pitch = over ? -2.6 : front ? 3 + Math.min(2, carry * 0.08) : 1.2;
-        thrown.roll = (steerDir ? Math.sign(steerDir) : flip) * (front || over ? 1.4 : 4.2);
+        thrown.pitch = over ? -3.4 : front ? 3.6 + Math.min(4, carry * 0.16) : 1.6;
+        thrown.roll = (steerDir ? Math.sign(steerDir) : flip) * (front || over ? 2 : 4.6 + Math.min(2.5, carry * 0.1));
         wheeliePitch = 0;
         tip = { angle: 0, rate: 0 };
         wheelieRate = 0;
@@ -2768,14 +2803,181 @@ function Ride({
         setClimbed({ paid: climbPaid, time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.floor(cleanShare(climb) * 100), slips: slipsOf(climb).length });
       };
       /** The rider pressed Respawn: a short fade, then back to the start on the mountain, back on the road anywhere else. */
-      const crashOver = (real: number) => {
-        if (rising < 0 && !respawnRef.current) return;
-        if (rising < 0 && veilRef.current) flag(veilRef.current, "on", "1");
-        rising = Math.max(0, rising) + real;
-        if (rising < 0.35) return;
-        /* Against friends a crash costs its time, not the whole road. */
-        if (isClimb && friendlyRef.current !== "room" && !roamRef.current) startClimb();
-        else respawn();
+      const underfoot: FootGround = {
+        floor: (x, z, y) => world.heightAt(x, z, y),
+        solid: (x, z, y) => crashSolid(x, z, y + 0.5, y),
+        water: (x, z) => world.inWater(x, z),
+        waterTop: world.waterTop,
+        movers: crashMovers,
+      };
+      /** A dry, open spot for a bike: as close as it gets to one of these. */
+      const openSpot = (x: number, z: number, y: number) =>
+        !world.inWater(x, z) && !world.outOfBounds(x, z) && !crashSolid(x, z, y + 0.5, y) && Math.abs(world.heightAt(x, z, y + 0.6) - y) < 1.5;
+      const rideOffFrom = (x: number, z: number, y: number, yaw: number) => {
+        relocate(x, z, yaw, world.heightAt(x, z, y + 0.6));
+        launchRef.current = 0;
+        audio.fx.thud(0.15);
+      };
+      /** Off the bike and on your own feet, beside it. */
+      const stepOff = (x: number, z: number, y: number, yaw: number, down: number) => {
+        me = newWalker(x, world.heightAt(x, z, y + 0.6), z, yaw, down);
+        if (world.waterTop !== undefined && world.inWater(x, z)) me.y = Math.max(me.y, Math.min(y, world.waterTop - 1.15));
+        state.x = x;
+        state.z = z;
+        state.yaw = yaw;
+        state.speedMps = 0;
+        mountRef.current = jumpRef.current = false;
+        rootEl?.setAttribute("data-down", "");
+        rootEl?.setAttribute("data-foot", "");
+        orbitYaw = orbitYawTarget = 0;
+        orbitPitch = orbitPitchTarget = 0.3;
+        camInit = false;
+        if (speedRef.current) say(speedRef.current, "0");
+      };
+      const getOff = () => {
+        const [fx, fz] = [Math.sin(state.yaw), -Math.cos(state.yaw)];
+        /* The left side, unless something is in the way. */
+        const side = [-0.75, 0.75].find((k) => !crashSolid(state.x - fz * k, state.z + fx * k, vert.y + 0.5, vert.y)) ?? 0;
+        fallen = tryOver = false;
+        reel?.stop();
+        skids.cut();
+        scratches.cut();
+        tilt.rotation.z = 0.15;
+        wheelieRef.current?.toggleAttribute("hidden", true);
+        stepOff(state.x - fz * side, state.z + fx * side, vert.y, state.yaw, 0);
+      };
+      /** After a crash the rider stands up once the bike has stopped, or when they have waited long enough. */
+      const crashOver = () => {
+        const asked = newBikeRef.current || mountRef.current || jumpRef.current;
+        if (crashT < (asked ? 0.5 : 1) || (!asked && crashT < 4 && (bikeBody.vel.length() > 1.2 || (thrown.off && fall.speed() > 0.8)))) return;
+        const at = thrown.off ? fall.head : bikeBody.pos;
+        /* Beside the bike, not on top of it. In first person, where the rider rolled to. */
+        const aside = thrown.off ? 0 : -1.05;
+        let [x, z] = [at.x + crashRight.x * aside, at.z + crashRight.z * aside];
+        for (let i = 0; i < 16 && (world.outOfBounds(x, z) || crashSolid(x, z, at.y, at.y - 0.5)); i++) {
+          const [far, turn] = [0.5 + (i >> 3) * 0.7, (i * Math.PI) / 4];
+          [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
+        }
+        const over = isClimb && climb?.phase === "run" && friendlyRef.current !== "room" && !roamRef.current;
+        const again = newBikeRef.current;
+        crashing = false;
+        fallen = true;
+        tryOver = over;
+        setCrash(false);
+        footCut = !thrown.off;
+        stepOff(x, z, at.y, Math.atan2(crashFw.x, -crashFw.z), still || world.inWater(x, z) ? 0 : GET_UP);
+        newBikeRef.current = again;
+      };
+      const eye = new T.Vector3();
+      const footTurn = new T.Quaternion();
+      /** The view has just come from behind the bike, so there is nothing to ease from. */
+      let footCut = false;
+      let footfall = 0;
+      /** The sounds of getting up have started. */
+      let heaving = false;
+      let stoodFor = 0;
+      const walk = (who: Walker, dt: number) => {
+        const [keys, touch] = [keysRef.current, touchRef.current];
+        const jump = jumpRef.current;
+        jumpRef.current = false;
+        const event = stepWalker(
+          who,
+          {
+            run: (keys.up || touch.throttle ? 1 : 0) - (keys.down ? 1 : 0),
+            turn: (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
+            jump,
+          },
+          underfoot,
+          dt,
+        );
+        state.x = who.x;
+        state.z = who.z;
+        state.yaw = who.yaw;
+        vert = createVerticalState(who.y);
+        const pace = who.vx * Math.sin(who.yaw) - who.vz * Math.cos(who.yaw);
+        const ground = world.surfaceAt(who.x, who.z, who.y + 0.5);
+        const steps = audio.fx.foot;
+        if (event.hit) {
+          steps.fall(ground, event.hit);
+          heaving = false;
+        } else if (event.jumped && !who.swimming) steps.jump(ground);
+        else if (event.landed > 2 && !who.swimming) who.down > 0 ? steps.fall(ground, event.landed) : steps.land(ground, event.landed);
+        if (!heaving && who.down > 0 && who.down <= GET_UP) {
+          heaving = true;
+          steps.getUp(ground);
+        } else if (who.down <= 0) heaving = false;
+        footfall = who.down > 0 ? 0 : footfall + (who.grounded || who.swimming ? Math.hypot(who.vx, who.vz) * dt : 0);
+        /* A stride is longer at a run, and a stroke goes further than a step. */
+        if (footfall > (who.swimming ? 2.4 : Math.abs(pace) > 4 ? 2 : 0.95)) {
+          footfall = 0;
+          if (who.swimming) steps.stroke();
+          else steps.step(ground, Math.abs(pace));
+        }
+        if (world.inWater(who.x, who.z) && (event.landed > 3 || event.jumped)) {
+          world.splash?.(who.x, who.z, 0.35);
+          audio.splash(0.3);
+        }
+        if (speedRef.current) say(speedRef.current, String(Math.round(mphOf(Math.hypot(who.vx, who.vz)))));
+
+        /* The bike left behind: still sliding, or standing until something hits it. */
+        if (!fallen) {
+          const hit = crashMovers(bikeRoot.position.x, bikeRoot.position.z).find((m) => Math.hypot(m.x - bikeRoot.position.x, m.z - bikeRoot.position.z) < m.radius + m.halfLen + 0.7 && Math.hypot(m.vx, m.vz) > 1);
+          if (hit) {
+            fallen = true;
+            bikeRoot.updateMatrixWorld(true);
+            letGo(Math.sin(-bikeRoot.rotation.y), -Math.cos(bikeRoot.rotation.y));
+            bikeBody.vel.set(hit.vx * 0.6, 1.2, hit.vz * 0.6);
+            bikeBody.ang.set(hit.vz * 0.3, 0.8, -hit.vx * 0.3);
+            audio.crash(0.5, "metal");
+          }
+        }
+        if (fallen) {
+          bikeBody.step(dt);
+          bikeBody.place(bikeRoot);
+        }
+        const bike = fallen ? bikeBody.pos : bikeRoot.position;
+        const ready = who.down <= 0;
+        const wet = world.inWater(bike.x, bike.z);
+        const near = ready && !wet && Math.hypot(bike.x - who.x, bike.z - who.z) < 2.3 && Math.abs(bike.y - who.y) < 2 && (!fallen || bikeBody.vel.length() < 1.5);
+        showFoot(tryOver ? "over" : near ? "near" : "walk");
+        const [fresh, on] = [newBikeRef.current, mountRef.current];
+        newBikeRef.current = mountRef.current = false;
+        if (fresh || (on && tryOver)) {
+          if (tryOver) startClimb();
+          else if (openSpot(who.x, who.z, who.y)) rideOffFrom(who.x, who.z, who.y, who.yaw);
+          else respawn();
+        } else if (on && near) {
+          const turned = fallenYaw.setFromQuaternion(bikeRoot.quaternion, "YXZ");
+          const [bx, bz] = [bikeRoot.position.x - Math.sin(turned.y) * REAR_ABS, bikeRoot.position.z - Math.cos(turned.y) * REAR_ABS];
+          const y = bike.y - (fallen ? 0.3 : 0);
+          if (openSpot(bx, bz, y)) rideOffFrom(bx, bz, y, -turned.y);
+          else rideOffFrom(who.x, who.z, who.y, -turned.y);
+        }
+      };
+      /** Always from the rider's own eyes: nobody is drawn on foot. The right button still looks around. */
+      const watchWalker = (who: Walker, dt: number) => {
+        orbitYaw += (orbitYawTarget - orbitYaw) * Math.min(1, dt * 10);
+        orbitPitch += (orbitPitchTarget - orbitPitch) * Math.min(1, dt * 10);
+        const ang = who.yaw + orbitYaw;
+        const pose = still ? rising(0) : rising(who.down);
+        const bob = still || !who.grounded ? 0 : Math.sin(elapsed * 11) * 0.025 * Math.min(1, Math.hypot(who.vx, who.vz) / 6);
+        const was = camera.position.y;
+        footTurn.copy(camera.quaternion);
+        camera.position.set(who.x, who.y + pose.high + bob, who.z);
+        eye.set(who.x + Math.sin(ang) * 10, camera.position.y - (orbitPitch - 0.3) * 8 - 0.9, who.z - Math.cos(ang) * 10);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(eye);
+        camera.rotateX(-pose.down);
+        camera.rotateZ(pose.tilt);
+        /* Knocked over or just landed from a crash, the head comes down to the ground instead of jumping there. */
+        if (who.down > 0 && !footCut && !still) {
+          const k = 1 - Math.exp(-dt * 9);
+          camera.quaternion.copy(footTurn.slerp(camera.quaternion, k));
+          if (Math.abs(was - camera.position.y) < 3) camera.position.y = was + (camera.position.y - was) * k;
+        }
+        footCut = false;
+        camInit = false;
+        testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
       };
       /** Your place out of everyone here: two against the boss, five in a normal race. */
       const showPlace = (now: number) => {
@@ -2841,7 +3043,7 @@ function Ride({
         }
         if (run.phase === "run") ghost?.tape(run.time - run.lapFrom, state.x, vert.y, state.z, state.yaw, wheeliePitch);
         ghost?.show(run.time - run.lapFrom, run.phase === "run" && !take);
-        const lost = run.phase === "run" && !crashing && track.passed(run, state.x, state.z);
+        const lost = run.phase === "run" && !crashing && !me && track.passed(run, state.x, state.z);
         warnMiss(lost ? track.pointAt(track.GATES[run.next]) : null);
         if (clockRef.current) say(clockRef.current, clockOf(run.time));
         testNotes.course = `${run.phase},${run.next},${run.time.toFixed(2)}`;
@@ -3214,7 +3416,7 @@ function Ride({
       const fallenYaw = new T.Euler();
       const tellMe = (at: number) => {
         /* A bike that is down is sent the way it is tumbling, not standing where it crashed. */
-        const down = crashing ? fallenYaw.setFromQuaternion(bikeRoot.quaternion, "YXZ") : null;
+        const down = crashing || me ? fallenYaw.setFromQuaternion(bikeRoot.quaternion, "YXZ") : null;
         tellPose(() => ({
           p: down
             ? [bikeRoot.position.x - Math.sin(down.y) * REAR_ABS, bikeRoot.position.y - 0.02, bikeRoot.position.z - Math.cos(down.y) * REAR_ABS, -down.y, -down.z, down.x, 0, 0, at]
@@ -3476,7 +3678,7 @@ function Ride({
             giveLootRef.current(foe.finish === null || strip.time < foe.finish ? 4 : 5);
           }
         }
-        if (!crashing && s >= Drag.ROAD_END) {
+        if (!crashing && !me && s >= Drag.ROAD_END) {
           /* Rolled up to the cones, or cannot crash: back to the line. */
           strip = Drag.newDragRun(strip.meters);
           relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
@@ -3530,6 +3732,8 @@ function Ride({
             speed: state.speedMps,
             grounded: vert.grounded,
             crash: crashing,
+            foot: me && { ...me },
+            fallen,
             hold: testHold > 0,
             surface: testNotes.surface || "",
           }),
@@ -3616,12 +3820,17 @@ function Ride({
            and the good ones in between used to cancel the bad ones out, so it stayed there. */
         if (!unseen) pace += (Math.min(gap / 1000, 0.1) - pace) * 0.06;
         lateFor = pace > late ? lateFor + real : 0;
-        if (lateFor > 3 && eased < 6 && !testing && !unseen) {
+        if (lateFor > 1.5 && eased < 6 && !testing && !unseen) {
           /* Only when the picture itself is slow to draw. A browser saving battery holds every page to
              30 a second, and a softer picture would not change that. */
           const took = timed(draw);
           if (took < 14) lateFor = -30;
-          else (ease(), (lateFor = 0));
+          else {
+            ease();
+            /* Under 40 a second is felt at once, so it takes two steps. */
+            if (pace > 1 / 40 && eased < 6) ease();
+            lateFor = 0;
+          }
         }
         const mine = settingsRef.current;
         if (settingOf(mine, "picture") !== picture) renderer.setPixelRatio(sharp * (picture = settingOf(mine, "picture")));
@@ -3685,7 +3894,7 @@ function Ride({
           }
           return;
         }
-        if (replayAskRef.current && !crashing) {
+        if (replayAskRef.current && !crashing && !me) {
           const ask = replayAskRef.current;
           replayAskRef.current = null;
           answerReplay(ask, now);
@@ -3744,7 +3953,35 @@ function Ride({
           freeDrag();
         }
 
-        /* ---------------- crash branch: tumble, then respawn */
+        /* ---------------- on foot: the ride goes on around you */
+        if (me) {
+          audio.update({ dt, speed: 0, topSpeed: specRef.current.topSpeedMps, throttle: 0, brake: 0, surface: "road", wheelie: false, airborne: false, paused: false, silent: true });
+          audio.setSkid(0);
+          audio.setGrate(0, false);
+          if (isCourse) runCourse(dt);
+          if (isDrag) runDrag(dt);
+          if (climb?.phase === "run" && !tryOver) climb.time += dt;
+          runStreet(dt);
+          stepFriends(dt);
+          playOthers(dt);
+          const who = me as Walker | null;
+          if (who) {
+            walk(who, dt);
+            if (me) watchWalker(who, dt);
+          }
+          stepPuffs(dt);
+          scrape.step(dt, 0, bikeRoot.position.x, bikeRoot.position.y, bikeRoot.position.z, 0, 0, 0);
+          damage.step(dt);
+          world.update(state.x, state.z, clock(), vert.y, camera.position);
+          drawCorner();
+          pointWay();
+          setWind(0);
+          testNotes.streaks = testNotes.burnout = "0";
+          if (me) draw();
+          return;
+        }
+
+        /* ---------------- crash branch: tumble, then stand up */
         if (crashing) {
           audio.update({
             dt,
@@ -3816,29 +4053,37 @@ function Ride({
           setWind(0);
           testNotes.streaks = "0";
           testNotes.burnout = "0";
-          if (cameraRef.current === "first" && !still) {
-            /* First person: the view is the rider's own, thrown off and tumbling until it comes to rest. */
+          if (!still) {
+            /* In both views: the view becomes the rider's own, thrown off and tumbling until it comes to rest. */
             if (!thrown.off) {
               thrown.off = true;
               if (crashT > 0.12) thrown.eye.set(bikeBody.pos.x, bikeBody.pos.y + 1, bikeBody.pos.z);
               else if (camera.position.distanceTo(thrown.eye) < 1.5) thrown.eye.copy(camera.position);
               chest.copy(bikeBody.vel).multiplyScalar(1.04);
-              chest.y += 1.1;
+              chest.y += 1.3 + Math.min(2.6, bikeBody.vel.length() * 0.11);
+              thrown.from.copy(camera.position);
+              thrown.look.copy(camera.quaternion);
               fall.start(thrown.eye, camera.quaternion, crashFw, chest, thrown.pitch, thrown.roll);
             }
             fall.step(dt, bikeBody.pos);
             const met = fall.hit();
             if (met > 1.6 && clankClock <= 0) {
               clankClock = 0.16;
-              audio.fx.thud(met / 8);
+              audio.fx.foot.fall(world.surfaceAt(fall.head.x, fall.head.z, fall.head.y + 0.5), met);
             }
             camera.position.copy(fall.head);
             camera.quaternion.copy(fall.quat);
+            /* From behind the bike, the view rushes into the rider's helmet as they come off. */
+            const into = Math.min(1, crashT / 0.22);
+            if (into < 1 && cameraRef.current === "third") {
+              camera.position.lerpVectors(thrown.from, fall.head, into * into);
+              camera.quaternion.slerpQuaternions(thrown.look, fall.quat, into * into);
+            }
             testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
             testNotes.camClip = "0";
             camInit = false;
             draw();
-            crashOver(real);
+            crashOver();
             return;
           }
           if (cameraRef.current === "first") {
@@ -3862,7 +4107,7 @@ function Ride({
               camera.position.z + crashFw.z * 10,
             );
             draw();
-            crashOver(real);
+            crashOver();
             return;
           }
           {
@@ -3907,7 +4152,7 @@ function Ride({
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           draw();
-          crashOver(real);
+          crashOver();
           return;
         }
 
@@ -3917,6 +4162,17 @@ function Ride({
         /* Controls stay locked while a spawn is handing over the road. */
         const finished = (isCourse && run.phase === "done") || (isDrag && strip.phase === "done") || (isClimb && climb?.phase === "done") || sprint?.phase === "done";
         const holdControls = pausedRef.current || testHold > 0 || hold > 0 || sprint?.phase === "count" || (isCourse && run.phase === "count") || (isDrag && strip.phase === "count");
+        const canStop = !holdControls && !finished && !take && !burnoutNow && vert.grounded && !world.inWater(state.x, state.z);
+        stoodFor = canStop && state.speedMps < 0.5 && !keys.up && !touch.throttle ? stoodFor + dt : 0;
+        showFoot(stoodFor > 0.5 ? "stop" : "");
+        if (mountRef.current) {
+          mountRef.current = false;
+          if (canStop && state.speedMps < 2) {
+            getOff();
+            draw();
+            return;
+          }
+        }
         const input = {
           throttle: !holdControls && !finished && (keys.up || touch.throttle) ? 1 : 0,
           brake: finished || (!holdControls && (keys.down || touch.brake)) ? 1 : 0,
@@ -4509,9 +4765,19 @@ function Ride({
             next.z = state.z;
             next.speedMps *= Math.max(0, 1 - dt * 5);
           }
-          if (next.z > 120) next.z = 120;
+          /* A river closes off each end, from the hill to the sea. The current drags at the wheels, then holds the bike. */
+          const deep = inRiver(next.z, side);
+          if (deep > 0) {
+            next.speedMps *= Math.exp(-dt * 2.2 * deep);
+            splashClock -= dt;
+            if (s > 1.5 && vert.grounded && splashClock <= 0) {
+              splashClock = 0.05;
+              spawnPuff(next.x, vert.y + 0.3, next.z, fx, fz, "water");
+            }
+          }
+          next.z = holdAtRiver(next.z, side, state.z);
           /* The road is gone past the cones. The rider gets up back at the line. */
-          if (-next.z > Drag.ROAD_END) {
+          if (-next.z > Drag.ROAD_END && -state.z < Drag.ROAD_END + 30 && Math.abs(side) < Drag.HALF_WIDTH + Drag.SAND) {
             next.z = -Drag.ROAD_END;
             state.z = next.z;
             startCrash(Math.min(s, 40), input.steer, "hard");
@@ -4888,7 +5154,7 @@ function Ride({
            rotates about the rear axle pivot, so lift and shift the root to keep the
            front wheel planted on the road. */
         const feel = specNow.suspension;
-        /* What each wheel is standing on. The whole way since the last picture is looked at, so a fast bike still finds the holes. */
+        /* What each wheel is standing on. The whole way since the last picture is looked at, so a fast bike still finds the bumps. */
         const offRoad = surface !== "road" && surface !== "walk";
         const moved = Math.hypot(next.x - lastX, next.z - lastZ);
         const contact = vert.grounded && !(perch && perchAt(perch, next.x, next.z)) ? Math.min(1, s / (offRoad ? 5 : 7)) : 0;
@@ -4904,13 +5170,6 @@ function Ride({
         const bumpF = wheeliePitch < 0.04 ? wheelOn(WHEELBASE - REAR_ABS) : 0;
         const bumpR = stoppiePitch < 0.04 ? wheelOn(-REAR_ABS) : 0;
         [lastX, lastZ] = [next.x, next.z];
-        /* A pothole is a knock as well as a dip: the fork jumps, the view kicks and it thuds. */
-        knock *= Math.exp(-dt * 14);
-        if (!offRoad && bumpF < -0.045 && knock < 0.6) {
-          knock = 5;
-          jolt = Math.max(jolt, 0.1 + 0.08 * Math.min(1, s / 20));
-          audio.landing(0.25);
-        }
         testNotes.bump = `${bumpF.toFixed(3)},${bumpR.toFixed(3)}`;
         let sinkF = 0;
         let sinkR = 0;
@@ -4927,8 +5186,8 @@ function Ride({
           }
           const onF = vert.grounded && wheeliePitch < 0.04 && stoppiePitch < 1;
           const onR = vert.grounded && stoppiePitch < 0.04;
-          fork = stepShock(fork, onF ? 0.26 + bumpF * 4.2 + Math.max(0, -pull) * 0.95 - Math.max(0, pull) * 0.3 + stoppieAngle * 0.4 : 0, onF ? hit + noseHit + knock : 0, feel, dt);
-          shock = stepShock(shock, onR ? 0.26 + bumpR * 4.2 + Math.max(0, pull) * 0.9 - Math.max(0, -pull) * 0.24 + wheelieAngle * 0.6 : 0, onR ? hit + knock * 0.6 : 0, feel, dt);
+          fork = stepShock(fork, onF ? 0.26 + bumpF * 4.2 + Math.max(0, -pull) * 0.95 - Math.max(0, pull) * 0.3 + stoppieAngle * 0.4 : 0, onF ? hit + noseHit : 0, feel, dt);
+          shock = stepShock(shock, onR ? 0.26 + bumpR * 4.2 + Math.max(0, pull) * 0.9 - Math.max(0, -pull) * 0.24 + wheelieAngle * 0.6 : 0, onR ? hit : 0, feel, dt);
           if (built.setSuspension(fork.x * feel.front, shock.x * feel.rear)) {
             sinkF = fork.x * feel.front * 0.905;
             sinkR = shock.x * feel.rear;
@@ -5121,7 +5380,7 @@ function Ride({
             cars,
             covered: sheltered,
             raining: wet,
-            sea: world.roar?.() ?? 0,
+            sea: world.roar?.(state.z) ?? 0,
             thunder,
             train: world.trainGap?.(next.x, next.z, vert.y) ?? Infinity,
           });
@@ -5219,8 +5478,8 @@ function Ride({
 
         /* The bumps reach the camera through a spring, so each one is a dip and a rebound. */
         const shaky = !still && effectsRef.current && !!settingOf(mine, "shake");
-        const rise = clampNum(stepSway(heave, shaky ? (bumpF + bumpR) * 0.5 - knock * 0.008 : 0, 4.2, real), -0.1, 0.1);
-        const tipUp = clampNum(stepSway(nod, shaky ? (bumpF - bumpR) * 0.5 - knock * 0.004 : 0, 4.8, real), -0.06, 0.06);
+        const rise = clampNum(stepSway(heave, shaky ? (bumpF + bumpR) * 0.5 : 0, 4.2, real), -0.1, 0.1);
+        const tipUp = clampNum(stepSway(nod, shaky ? (bumpF - bumpR) * 0.5 : 0, 4.8, real), -0.06, 0.06);
         const roll = clampNum(stepSway(rock, shaky ? sideways : 0, 3.6, real), -0.05, 0.05);
         testNotes.sway = `${rise.toFixed(3)},${tipUp.toFixed(3)},${roll.toFixed(3)}`;
 
@@ -5498,9 +5757,9 @@ function Ride({
           hudClock = 0;
           if (missions) {
             const guide = (guideRef.current ??= createGuide());
-            setGuide(guide.step({ mph: state.speedMps * 2.23694, braking: input.brake > 0.1, wheelie: wheelieWasUp, peg: peg.dig >= PEG_DOWN, coins: walletRef.current, bag: missions.bag() }));
+            setGuide(unlessSame<GuideStep | null>(guide.step({ mph: state.speedMps * 2.23694, braking: input.brake > 0.1, wheelie: wheelieWasUp, peg: peg.dig >= PEG_DOWN, coins: walletRef.current, bag: missions.bag() })));
             const job = missions.job();
-            setHud({
+            setHud(unlessSame<Hud>({
               flow: null,
               goals: missions.objectives(),
               bag: missions.bag(),
@@ -5509,13 +5768,13 @@ function Ride({
               daily: daily?.rows() ?? [],
               streak: daily?.streak() ?? 0,
               job: job && { run: job.phase === "run", name: missions.target()?.name ?? "", pay: job.pay, left: Math.max(0, Math.ceil(job.left)) },
-            });
+            }));
           }
           if (flow) {
             const run = flow.state();
-            setHud((h) => ({ ...h, flow: run.last ? run : null }));
+            setHud((h) => unlessSame({ ...h, flow: run.last ? run : null })(h));
           }
-          setTraffic({ ...world.trafficCounts });
+          setTraffic(unlessSame({ ...world.trafficCounts }));
           setCharge(Math.ceil(chargeRef.current * 100));
           chargeClock += 1;
           if (inCity && chargeClock % 14 === 0) saveCharge(chargeRef.current);
@@ -5722,6 +5981,7 @@ function Ride({
     setCharging(false);
   };
 
+  const afoot = foot === "walk" || foot === "near" || foot === "over";
   const hold = (key: keyof Touch) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
@@ -6372,6 +6632,22 @@ function Ride({
           )}
 
           <div className="ride-dash" data-view={cameraMode}>
+          {(crash || foot) && !replay ? (
+            <div className="ride-foot">
+              {foot === "stop" || foot === "near" ? (
+                <button type="button" className={`ride-btn${foot === "near" ? " ride-btn-go" : ""}`} onClick={() => (mountRef.current = true)}>
+                  {foot === "stop" ? words.foot.off : words.foot.on}
+                  {touch ? null : <kbd>F</kbd>}
+                </button>
+              ) : null}
+              {foot !== "stop" ? (
+                <button type="button" className="ride-btn" onClick={() => (newBikeRef.current = true)}>
+                  {foot === "over" ? words.foot.over : words.foot.fresh}
+                  {touch ? null : <kbd>R</kbd>}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="ride-brake-row" aria-hidden="true">
             {[brakeFrontRef, brakeRearRef].map((ref, i) => (
               <div key={i} className="ride-wheelie ride-brakes" ref={ref} hidden>
@@ -6876,16 +7152,9 @@ function Ride({
             </div>
           )}
 
-          <div className="ride-veil" ref={veilRef} aria-hidden="true" />
-          {crash && !replay ? (
-            <button type="button" className="ride-btn ride-respawn" onClick={() => (respawnRef.current = true)}>
-              {words.respawnCta}
-              {touch ? null : <kbd>R</kbd>}
-            </button>
-          ) : null}
           <canvas className="ride-splat" ref={splatRef} aria-hidden="true" />
           <div className="ride-water" ref={waterRef} data-on="0" aria-hidden="true" />
-          {guide && !crash && (
+          {guide && !crash && !afoot && (
             <div className="ride-guide" role="status" key={guide}>
               <b>{words.guide.steps[guide].title}</b>
               <span>{touch ? words.guide.steps[guide].touch : words.guide.steps[guide].keys}</span>
@@ -6969,6 +7238,7 @@ function Ride({
               <span>Brake + throttle at rest: burnout</span>
               <span>Hard leaned brake at speed: rear slides out · ease brake to recover</span>
               <span><kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>C</kbd> camera · <kbd>M</kbd> map · <kbd>N</kbd> mute</span>
+              <span><kbd>F</kbd> {words.foot.keyMount} · <kbd>Space</kbd> {words.foot.keyJump}</span>
               <span>Scroll zoom · right-drag orbit</span>
               {!inTown ? (
                 <span>
@@ -6988,16 +7258,30 @@ function Ride({
               </button>
             </div>
             <div className="ride-touch-group ride-touch-drive">
-              <button type="button" className="ride-touch-btn ride-touch-brake" aria-label="Brake" {...hold("brake")}>
-                Brake
-              </button>
+              {afoot ? (
+                <button
+                  type="button"
+                  className="ride-touch-btn ride-touch-brake"
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    jumpRef.current = true;
+                  }}
+                >
+                  {words.foot.jump}
+                </button>
+              ) : (
+                <button type="button" className="ride-touch-btn ride-touch-brake" aria-label="Brake" {...hold("brake")}>
+                  Brake
+                </button>
+              )}
               <button
                 type="button"
                 className="ride-touch-btn ride-touch-throttle"
-                aria-label="Throttle"
+                aria-label={afoot ? words.foot.run : "Throttle"}
                 {...hold("throttle")}
               >
-                Throttle
+                {afoot ? words.foot.run : "Throttle"}
               </button>
             </div>
           </div>

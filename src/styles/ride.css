@@ -497,13 +497,9 @@
 
 /* ---- crash + objective toast --------------------------------------------- */
 
-/* A crash only fades to black. */
-.ride-veil { position: absolute; inset: 0; z-index: 6; background: #000; opacity: 0; transition: opacity 650ms ease-out; pointer-events: none; }
-.ride-veil[data-on="1"] { opacity: 1; transition: opacity 300ms ease-in; }
-/* The bike lies where it fell until the rider asks for it back. */
-.ride-respawn { position: absolute; left: 50%; top: 60%; z-index: 9; transform: translateX(-50%); min-height: 52px; padding: 0 26px; border-color: transparent; background: var(--accent, #60a5fa); color: var(--on-accent, #05070a); font-size: calc(16px * var(--text-scale)); }
-.ride-respawn:hover { background: var(--accent-hi, #93c5fd); }
-.ride-respawn kbd { margin-left: 10px; }
+/* Getting off, getting on, and a new bike: small, above the battery, clear of the thumbs. */
+.ride-foot { display: flex; gap: 8px; margin-bottom: 4px; pointer-events: auto; }
+.ride-foot .ride-btn { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 /* Under the sea: a blue gradient from the bright surface down to the dark depths. */
 .ride-water { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 240ms ease-out; background: linear-gradient(180deg, rgb(5, 30, 66) 0%, rgb(3, 18, 44) 30%, rgb(1, 10, 26) 60%, rgb(1, 5, 12) 100%); }
 .ride-water[data-on="1"] { opacity: var(--wet, 0.8); transition: opacity 320ms ease-in; }

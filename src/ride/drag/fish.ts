@@ -262,7 +262,9 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
         const cycle = 4.5 + f.jump;
         const jt = (((now + f.jump * 1.7) % cycle) + cycle) % cycle;
         const jumping = jt < 1.05;
-        for (let k = 0; k < f.n; k++) {
+        /* From above only the one in the air can be seen, and from below only what is close. */
+        if (under ? Math.hypot(cx - camX, cz - camZ) > 26 : !jumping) continue;
+        for (let k = 0; k < (under ? f.n : 1); k++) {
           const size = 0.42 * (0.7 + ((k * 37 + i * 13) % 10) * 0.06);
           if (k === 0 && jumping) {
             /* The lead fish leaps clear of the water in a short arc. */
@@ -279,11 +281,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
         }
       }
       /* Under water, a small school keeps circling a little ahead of the camera. */
-      for (let k = 0; k < CAMERA_FISH; k++) {
-        if (!under) {
-          put(fishMesh, i++, camX, o.sea - 0.1, camZ, 0, 0, 0, 0.0001);
-          continue;
-        }
+      for (let k = 0; under && k < CAMERA_FISH; k++) {
         const a = now * 0.55 + k * 0.785;
         const r = 1.7 + (k % 3) * 0.55;
         const x = camX + Math.cos(a) * r;
@@ -291,6 +289,9 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
         const y = Math.max(o.sea - 2.4, Math.min(o.sea - 0.35, camY - 0.25 + Math.sin(a * 2 + k) * 0.2));
         put(fishMesh, i++, x, y, z, a + Math.PI / 2 + 0.35, 0.1 * Math.sin(a * 2), 0.18 * Math.cos(a * 2), 0.36 + (k % 4) * 0.03);
       }
+      fishMesh.count = i;
+      fishMesh.instanceMatrix.clearUpdateRanges();
+      fishMesh.instanceMatrix.addUpdateRange(0, Math.max(1, i) * 16);
       fishMesh.instanceMatrix.needsUpdate = true;
 
       /* ---- dolphins leaping along the shore */
@@ -308,7 +309,8 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
 
       /* ---- bubbles: rising streams, and a swirl around the camera while the view is under water */
       const nearB = under ? 60 : 0;
-      for (let b = 0; b < BUBBLES; b++) {
+      bubbleMesh.count = under ? BUBBLES : 0;
+      for (let b = 0; b < bubbleMesh.count; b++) {
         if (b < nearB) {
           const a = b * 2.39996 + now * 0.22;
           const r = 0.7 + (b % 5) * 0.6;
@@ -324,7 +326,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
         const z = v.z + Math.cos(now * 0.6 + b * 0.9) * 0.14;
         put(bubbleMesh, b, x, o.sea - v.d + t * (v.d - 0.12), z, 0, 0, 0, (0.05 + (b % 5) * 0.016) * (0.75 + 0.45 * t));
       }
-      bubbleMesh.instanceMatrix.needsUpdate = true;
+      if (under) bubbleMesh.instanceMatrix.needsUpdate = true;
 
       /* ---- whales */
       for (const w of whales) {

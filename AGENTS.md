@@ -98,6 +98,10 @@ of merged `main`, never from a feature branch.
   `src/ride/live.ts`); a hit is sent as a deed (`tellDeed`) and done again on the other pages. Anything new that moves or breaks on a
   map needs both, and must run off `clock()`, not `elapsed`. Pickups stay each rider's own. Try it with
   `npx wrangler dev --config rooms/wrangler.toml --port 8790` beside `npm run serve`.
+- **On foot is always first person** (`src/ride/walker.ts`), because there is no rider model to show. Can't crash mode (`god`) never throws the
+  rider: the bike slides, and only the button gets them off.
+- **The coast is closed at both ends** by a river and a cliff (`src/ride/drag/river.ts`). The only way past is to swim. Trees there are one
+  stretch laid again and again, so a new building beside the road needs clear ground (`CLEAR` in `src/ride/drag/land.ts`).
 - **Slow pictures never slow the bike.** `tick` rides lost time in steps of 50 ms and draws the last one, so every change in `frame` goes by `dt`.
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.

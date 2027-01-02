@@ -308,7 +308,7 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
   const grained = new WeakSet<THREE.Material>();
   const cut = new WeakSet<THREE.BufferGeometry>();
   const looked = new WeakSet<object>();
-  let still: { mesh: Drawn; x: number; y: number; z: number; r: number; on: boolean; most: number; strips?: Strips }[] = [];
+  let still: { mesh: Drawn; x: number; y: number; z: number; r: number; on: boolean; most: number; one?: number; strips?: Strips }[] = [];
   /** How far the fog lets anyone see. */
   const sight = () => (scene.fog && "far" in scene.fog ? (scene.fog as THREE.Fog).far + 12 : Infinity);
   /** Smaller than this share of its distance and nobody misses it. */
@@ -350,12 +350,21 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
   };
 
   /** Tiles go when the fog has closed over them, or past the distance their material asks for. */
+  /** How big one of a crowd is. Where a shape is stretched to fit, like a plain box used as a wall, the biggest one decides. */
+  const one = (mesh: THREE.InstancedMesh) => {
+    const r = mesh.geometry.boundingSphere!.radius;
+    if (!mesh.geometry.userData.stretched) return r;
+    const m = new T.Matrix4();
+    let most = 0;
+    for (let i = 0; i < mesh.count; i++) mesh.getMatrixAt(i, m), (most = Math.max(most, m.getMaxScaleOnAxis()));
+    return r * most;
+  };
   const watch = (mesh: THREE.Mesh, strips?: Strips) => {
     const ball = ((mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh).boundingSphere : mesh.geometry.boundingSphere)!;
     mesh.updateWorldMatrix(true, false);
     const at = ball.center.clone().applyMatrix4(mesh.matrixWorld);
     const most = (((mesh.material as THREE.Material).userData.near as number | undefined) ?? 1e5) * further();
-    still.push({ mesh: mesh as Drawn, x: at.x, y: at.y, z: at.z, r: ball.radius * mesh.matrixWorld.getMaxScaleOnAxis(), on: true, most, strips });
+    still.push({ mesh: mesh as Drawn, x: at.x, y: at.y, z: at.z, r: ball.radius * mesh.matrixWorld.getMaxScaleOnAxis(), on: true, most, strips, one: (mesh as THREE.InstancedMesh).isInstancedMesh ? one(mesh as THREE.InstancedMesh) : undefined });
   };
 
   /** Look over whatever has been added since last time. Anything that moves is left alone. */
@@ -390,9 +399,9 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
           /* What one object of a crowd measures decides, not how far the crowd spreads. */
           if (mesh.isInstancedMesh && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
           const crowd = mesh as unknown as THREE.InstancedMesh;
-          if (mesh.isInstancedMesh && r > 200 && crowd.count > 40 && !Array.isArray(mat) && (mat as THREE.MeshBasicMaterial).fog && Number.isFinite(sight()) && !(mat as THREE.ShaderMaterial).isShaderMaterial) {
+          if (mesh.isInstancedMesh && r > 200 && (crowd.count > 40 || crowd.count * (mesh.geometry.index ?? mesh.geometry.attributes.position).count > 9000) && !Array.isArray(mat) && (mat as THREE.MeshBasicMaterial).fog && Number.isFinite(sight()) && !(mat as THREE.ShaderMaterial).isShaderMaterial) {
             for (const part of cutCrowd(T, crowd)) looked.add(part), watch(part);
-          } else if (Number.isFinite(r) && !mesh.userData.empty) still.push({ mesh, x: at.x, y: at.y, z: at.z, r, on: true, most: Infinity });
+          } else if (Number.isFinite(r) && !mesh.userData.empty) still.push({ mesh, x: at.x, y: at.y, z: at.z, r, on: true, most: Infinity, one: mesh.isInstancedMesh ? one(mesh as unknown as THREE.InstancedMesh) : undefined });
         } else if (!moving && mesh.isInstancedMesh && mesh.parent?.name === "ranges") {
           /* The far mountains stand in a ring around the rider, so most of their trees are out of view. */
           for (const part of cutCrowd(T, mesh as unknown as THREE.InstancedMesh, (x, z) => String(Math.floor((Math.atan2(z, x) / Math.PI) * 4)))) looked.add(part);
@@ -419,7 +428,7 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
       const fog = sight();
       for (const s of still) {
         const far = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) - s.r;
-        const size = s.mesh.isInstancedMesh ? Math.min(s.r, s.mesh.geometry.boundingSphere!.radius) : s.r;
+        const size = Math.min(s.r, s.one ?? s.r);
         /* Comes back a little earlier than it goes, so nothing flickers at the edge. */
         const on = far <= 0 || (size / far > least * (s.on ? 0.88 : 1) && (s.most === Infinity || far < Math.min(s.most, fog) + 25));
         if (on && s.strips) {

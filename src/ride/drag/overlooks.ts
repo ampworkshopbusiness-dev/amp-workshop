@@ -70,7 +70,8 @@ export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends 
           mesh.setMatrixAt(i, m);
           mesh.setColorAt(i, c);
         });
-        mesh.frustumCulled = false;
+        mesh.geometry.userData.stretched = true;
+    mesh.material.userData.noGrain = true;
         root.add(mesh);
       },
     };
@@ -229,7 +230,7 @@ export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends 
       const [x, at] = [25.1 - CAR_SPEC[variant].len / 2 - rand() * 0.35, z + d + (rand() - 0.5) * 0.3];
       const yaw = -heading(at) + (rand() - 0.5) * 0.09 + (rand() < 0.25 ? Math.PI : 0);
       parked.add({ variant, x: x + bend(at), y: rise(at), z: at, yaw, pitch: 0, paint: new T.Color(PAINTS[Math.floor(rand() * PAINTS.length)]), spin: bay }, null, true);
-      for (const k of [-1, 0, 1]) solid.push({ x: x + k * CAR_SPEC[variant].len * 0.33, z: at, r: CAR_SPEC[variant].wid * 0.48, h: 1.4, kind: "prop" });
+      for (const k of [-1, 0, 1]) solid.push({ x: x + k * CAR_SPEC[variant].len * 0.33, z: at, r: CAR_SPEC[variant].wid * 0.48, h: 1.4, kind: "prop", what: "car" });
     }
     parked.end();
     /* The notice board under its little roof. */
@@ -294,7 +295,8 @@ export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends 
     const mesh = own(new T.InstancedMesh(bush, leaves, scrub.length));
     const tints = [0x9aa86a, 0xb7ad6c, 0x7f9356, 0xc08a5a].map((c) => new T.Color(c));
     scrub.forEach((m, i) => (mesh.setMatrixAt(i, m), mesh.setColorAt(i, tints[i % 4])));
-    mesh.frustumCulled = false;
+    mesh.geometry.userData.stretched = true;
+    mesh.material.userData.noGrain = true;
     mesh.userData.noShade = true;
     root.add(mesh);
   }
@@ -347,7 +349,8 @@ export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends 
     const list = signs.filter((s) => s[0] === tex);
     const mesh = own(new T.InstancedMesh(own(new T.PlaneGeometry(1, 1)), own(new T.MeshLambertMaterial({ map: tex, ...(tex === arrow ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 } : {}) })), list.length));
     list.forEach(([, x, y, z, w, h, yaw], i) => mesh.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(x + bend(z), y + rise(z), z), new T.Quaternion().setFromEuler(Number.isNaN(yaw) ? new T.Euler(-Math.PI / 2 + Math.atan(climbAt(z)), 0, heading(z), "XYZ") : new T.Euler(0, yaw - heading(z), 0)), new T.Vector3(w, h, 1))));
-    mesh.frustumCulled = false;
+    mesh.geometry.userData.stretched = true;
+    mesh.material.userData.noGrain = true;
     root.add(mesh);
   }
   return solid;

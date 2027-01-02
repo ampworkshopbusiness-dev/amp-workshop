@@ -1,5 +1,6 @@
+import { inStead, isFarm, STEAD_HALF, type Stead } from "../steads";
 import type { SurfaceKind } from "../city/layout";
-import { growWild } from "./wild";
+import { growWild, shoreOf } from "./wild";
 
 /**
  * Big Basin Way (Highway 236) from Waterman Gap to the park headquarters, at full size: the road
@@ -58,11 +59,51 @@ export const EDGE_AT = HALF_WIDTH + SHOULDER - 0.15;
 export const SECTION = 48;
 /** The viewpoints: a straight, level lot beside the road where the hill falls away and the valley is
     open. Found by checking the sight lines over the real hills. Metres along the road, and the side. */
-export const VIEWS: [number, 1 | -1][] = [[1930, 1], [3910, -1], [5810, -1], [8090, -1], [9650, 1], [11550, 1]];
+export const VIEWS: [number, 1 | -1][] = [[1930, 1], [2800, -1], [3910, -1], [5810, -1], [8090, -1], [9650, 1], [11550, 1]];
+/** The viewpoint by Via Paloma, over the big lake: how far past the wall its middle is, how big it is, and how far below. */
+export const LAKE_VIEW = { s: 2800, side: -1, out: 205, r: 118, below: 26, shore: 62 };
 /** How deep the dips in the road are. */
 const ROLL = 2;
 /** Half as long as it is, how far out it reaches past the gravel, and the taper at each end. */
 export const LOT = { half: 21, deep: 13, ramp: 14 };
+/** Level ground beside the road for the town at the start and the road works after it: metres along, how far out past the gravel. */
+export const TOWN = { to: 148, ramp: 24, deep: 12, front: 12.4 };
+export const WORKS = { from: 226, to: 290, ramp: 16, side: -1, deep: 12 };
+/** A building: where the middle of its front is, which way is into it, its size and look, and which of the town's signs it carries. */
+export interface Building { x: number; y: number; z: number; ix: number; iz: number; wide: number; deep: number; tall: number; look: number; sign: number; kind: "shop" | "home" | "church" }
+/** Along Main Street: metres along, side, width, height, look, sign, how far from the road, depth. */
+const MAIN: [number, number, number, number, number, number, number?, number?][] = [
+  [20, 1, 13, 7.4, 1, 1], [38.5, 1, 22, 6, 0, 0], [55.3, 1, 10.5, 5.2, 2, 2], [80, 1, 16, 7.6, 3, 3], [97, 1, 16, 5.6, 4, 4], [114, 1, 16, 7.4, 1, 8], [131.5, 1, 17, 5.8, 5, 5],
+  [41, -1, 12, 3.6, 6, 6, 21.4, 4], [86, -1, 38, 3.9, 7, 7, 16.4, 8.5], [116, -1, 16, 6.2, 5, 9], [134, -1, 17, 5.4, 2, 10],
+];
+/** Round the block, measured from the corner at the start: along Main Street, out from it, the way into the building, width, depth, height, look, sign. */
+const BLOCK: [number, number, "a+" | "a-" | "r+" | "r-", number, number, number, number, number, Building["kind"]?][] = [
+  [-14.6, -19, "a-", 16, 8, 7.4, 1, 11], [-14.6, 0, "a-", 20, 8, 5.6, 4, 12], [-14.6, 19, "a-", 16, 8, 5.4, 3, 13], [-14.6, 38, "a-", 15, 8, 5.2, 5, 14], [-14.6, 56, "a-", 12, 8, 3.1, 2, 0, "home"],
+  [-1.4, 37, "a+", 13, 9, 5.4, 4, 15], [-1.4, 53, "a+", 11, 8, 3.1, 5, 0, "home"],
+  [13, 62.4, "r-", 10, 8, 3.1, 1, 0, "home"], [28, 62.4, "r-", 10.5, 8, 3.1, 4, 0, "home"], [43, 62.4, "r-", 10, 8, 3.1, 2, 0, "home"],
+  [3, 74.5, "r+", 10, 8, 3.1, 3, 0, "home"], [22, 74.5, "r+", 9, 13, 4.6, 6, 0, "church"], [41, 74.5, "r+", 11, 8, 3.1, 5, 0, "home"], [58, 74.5, "r+", 14, 9, 5.8, 0, 16],
+  [60.2, 37, "a-", 13, 8.5, 5.4, 2, 17], [60.2, 52, "a-", 10, 8, 3.1, 3, 0, "home"],
+  [71.2, 38, "a+", 14, 8.5, 5.6, 3, 18], [71.2, 54, "a+", 10, 8, 3.1, 1, 0, "home"], [71.2, 68, "a+", 10, 8, 3.1, 4, 0, "home"],
+];
+/** Farms and houses along the climb, where the ground is close to level: metres along, side, what. */
+export const STEADS: [s: number, side: 1 | -1, kind: Stead][] = [
+  [780, 1, "cabin"], [1560, 1, "house"], [2100, 1, "shed"], [3340, -1, "house"], [4040, -1, "cows"], [4800, 1, "cabin"], [5260, 1, "vines"], [6250, -1, "house"], [6600, -1, "shed"], [6870, 1, "cabin"],
+  [8860, -1, "house"], [9480, -1, "hay"], [10050, 1, "cabin"], [10620, 1, "rows"], [11240, -1, "house"], [11990, 1, "shed"], [12270, -1, "cabin"],
+];
+/** How far from the middle of the road their fronts stand. */
+export const STEAD_FRONT = 13;
+/** The streets round it, from and to, with their sidewalks. */
+type Patch = [a0: number, a1: number, r0: number, r1: number];
+export const STREETS: { a0: number; a1: number; r0: number; r1: number; walks: Patch[] }[] = [
+  { a0: -12.2, a1: 0.5, r0: -36, r1: 78, walks: [[-14.6, -12.2, -36, 78], [-1.4, 0.4, 12, 64.2]] },
+  { a0: 62, a1: 69.4, r0: 10.5, r1: 71.8, walks: [[60.2, 62, 19, 64.2], [69.4, 71.2, 19, 71.8]] },
+  { a0: 0, a1: 69.4, r0: 64.2, r1: 71.8, walks: [[0.5, 62, 62.4, 64.2], [0, 69.4, 71.8, 73.6]] },
+];
+/** The land levelled for the block, and how far out it takes to meet the hill again. */
+const PLAIN: Patch[] = [[-25, 84, -2, 90], [-25, 150, -42, 27]];
+const PLAIN_EDGE = 28;
+/** The gas station's forecourt and the market's lot, and the mouth of the side street, where there is no sidewalk. */
+export const OPEN: [from: number, to: number, side: 1 | -1][] = [[24, 58, -1], [68, 105, -1], [60.5, 72, 1]];
 export interface Lot {
   s: number;
   side: 1 | -1;
@@ -261,7 +302,46 @@ export function readMountain(buffer: ArrayBuffer) {
     const near = by ? dips[Math.round(Math.min(length, Math.max(0, by.s)) / step)] * (1 - ease((Math.abs(by.d) - HALF_WIDTH) / 24)) : 0;
     return (raw(i, j) * (1 - a) + raw(i + 1, j) * a) * (1 - b) + (raw(i, j + 1) * (1 - a) + raw(i + 1, j + 1) * a) * b + near;
   };
-  const wild = growWild({ length, pointAt, hill, roadGap: (x, z) => Math.abs(locate(x, z)?.d ?? 99) });
+  const lakeAt = pointAt(LAKE_VIEW.s, LAKE_VIEW.side * (HALF_WIDTH + SHOULDER + LOT.deep + LAKE_VIEW.out));
+  const big = { x: lakeAt.x, z: lakeAt.z, r: LAKE_VIEW.r, y: levelAt(LAKE_VIEW.s) - LAKE_VIEW.below, shore: LAKE_VIEW.shore };
+  const wild = growWild({ length, pointAt, hill, big, roadGap: (x, z) => Math.abs(locate(x, z)?.d ?? 99) });
+  /* The town's own corner: where its streets are laid out from. */
+  const start = pointAt(0);
+  const [sn0, cs0] = [Math.sin(start.yaw), Math.cos(start.yaw)];
+  const corner0 = {
+    yaw: start.yaw,
+    at: (a: number, r: number) => ({ x: start.x + sn0 * a + cs0 * r, z: start.z - cs0 * a + sn0 * r }),
+    from: (x: number, z: number) => ({ a: (x - start.x) * sn0 - (z - start.z) * cs0, r: (x - start.x) * cs0 + (z - start.z) * sn0 }),
+  };
+  /** 1 on the town's level ground, fading to 0 where the hill takes over. */
+  const plainAt = (x: number, z: number, pad = 0): number => {
+    if (Math.abs(x - start.x) + Math.abs(z - start.z) > 320) return 0;
+    const { a, r } = corner0.from(x, z);
+    let gap = 1e9;
+    for (const [a0, a1, r0, r1] of PLAIN) gap = Math.min(gap, Math.hypot(Math.max(0, a0 - a, a - a1), Math.max(0, r0 - r, r - r1)));
+    return 1 - ease((gap - pad) / PLAIN_EDGE);
+  };
+  const steads = STEADS.map(([s, side, kind]) => {
+    const p = pointAt(s, 0);
+    const [sn, cs] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+    return {
+      kind, side, x: p.x, z: p.z, yaw: p.yaw, level: levelAt(s), half: isFarm(kind) ? STEAD_HALF.farm : STEAD_HALF.home, deep: isFarm(kind) ? 44 : 13,
+      /** Along the road, and back from the line of the fronts. */
+      from: (x: number, z: number) => ({ a: (x - p.x) * sn - (z - p.z) * cs, r: ((x - p.x) * cs + (z - p.z) * sn) * side - STEAD_FRONT }),
+      at: (a: number, r: number) => ((d) => ({ x: p.x + sn * a + cs * d, z: p.z - cs * a + sn * d }))((r + STEAD_FRONT) * side),
+    };
+  });
+  /** The farm or house whose level ground this is, and how level: 1 on it, 0 where the hill takes over. */
+  const steadAt = (x: number, z: number, pad = 0) => {
+    for (const q of steads) {
+      if (Math.abs(x - q.x) + Math.abs(z - q.z) > 190) continue;
+      const { a, r } = q.from(x, z);
+      const k = 1 - ease((Math.hypot(Math.max(0, Math.abs(a) - q.half), Math.max(0, -6 - r, r - q.deep)) - pad) / 30);
+      if (k > 0) return { q, k, a, r };
+    }
+    return null;
+  };
+  const plainLevel = (x: number, z: number) => levelAt(Math.min(150, Math.max(0, corner0.from(x, z).a)));
   /* The land at each corner of the ground mesh, kept because a ride asks for the same few again and again. */
   const corners = new Map<number, number>();
   const corner = (i: number, j: number): number => {
@@ -269,7 +349,12 @@ export function readMountain(buffer: ArrayBuffer) {
     let y = corners.get(key);
     if (y === undefined) {
       if (corners.size > 60000) corners.clear();
-      corners.set(key, (y = wild.land(i * GRID, j * GRID)));
+      y = wild.land(i * GRID, j * GRID);
+      const flat = plainAt(i * GRID, j * GRID);
+      if (flat > 0) y += (plainLevel(i * GRID, j * GRID) - y) * flat;
+      const own = steadAt(i * GRID, j * GRID);
+      if (own) y += (own.q.level - y) * own.k;
+      corners.set(key, y);
     }
     return y;
   };
@@ -293,10 +378,14 @@ export function readMountain(buffer: ArrayBuffer) {
     return levelAt(spot.s) - bank * flat;
   };
   /** How much further than the gravel the level ground reaches here, for a viewpoint. */
-  const extraAt = (s: number, side: number): number => {
+  const lotAt = (s: number, side: number): number => {
     for (const [at, to] of VIEWS) if (to === Math.sign(side) && Math.abs(s - at) < LOT.half + LOT.ramp) return LOT.deep * (1 - ease((Math.abs(s - at) - LOT.half) / LOT.ramp));
     return 0;
   };
+  const padAt = (s: number, side: number): number =>
+    s < TOWN.to + TOWN.ramp ? TOWN.deep * (1 - ease((s - TOWN.to) / TOWN.ramp)) : side * WORKS.side > 0 ? WORKS.deep * (1 - ease(Math.max(WORKS.from - s, s - WORKS.to) / WORKS.ramp)) : 0;
+  /** The same for a viewpoint, the town or the road works. */
+  const extraAt = (s: number, side: number): number => Math.max(lotAt(s, side), padAt(s, side));
   const heightAt = (x: number, z: number): number => {
     let sum = 0;
     let weight = 0;
@@ -335,11 +424,32 @@ export function readMountain(buffer: ArrayBuffer) {
   }
   const dropAt = (s: number, side: number) => drops[side < 0 ? "-1" : "1"][Math.round(Math.min(length, Math.max(0, s)) / step)] === 1;
 
+  const buildings: Building[] = [
+    ...MAIN.map(([s, side, wide, tall, look, sign, out = TOWN.front, deep = 11]): Building => {
+      const p = pointAt(s, side * out);
+      return { x: p.x, z: p.z, y: heightAt(p.x, p.z), ix: Math.cos(p.yaw) * side, iz: Math.sin(p.yaw) * side, wide, deep, tall, look, sign, kind: "shop" };
+    }),
+    ...BLOCK.map(([a, r, into, wide, deep, tall, look, sign, kind = "shop"]): Building => {
+      const p = corner0.at(a, r);
+      const way = into[1] === "+" ? 1 : -1;
+      const [ix, iz] = into[0] === "a" ? [sn0 * way, -cs0 * way] : [cs0 * way, sn0 * way];
+      return { ...p, y: heightAt(p.x, p.z), ix, iz, wide, deep, tall, look, sign, kind };
+    }),
+  ];
+  const inBuilding = (x: number, z: number, r: number): boolean =>
+    buildings.some((q) => {
+      const [dx, dz] = [x - q.x, z - q.z];
+      const deep = dx * q.ix + dz * q.iz;
+      return deep > -r && deep < q.deep + r && Math.abs(dx * q.iz - dz * q.ix) < q.wide / 2 + r;
+    });
   const collides = (x: number, z: number, r: number): boolean => {
     const spot = locate(x, z);
     if (!spot) return true;
     const a = Math.abs(spot.d);
-    const extra = extraAt(spot.s, spot.d);
+    if (spot.s < TOWN.to + 10 && inBuilding(x, z, r)) return true;
+    const farm = steadAt(x, z);
+    if (farm?.k === 1 && inStead(farm.q.kind, farm.a, farm.r, r)) return true;
+    const extra = lotAt(spot.s, spot.d);
     return extra > 2.4 && Math.abs(a - HALF_WIDTH - SHOULDER - extra + 0.35) < 0.25 + r;
   };
   /** Off the end of the road, or further from it than the map goes. */
@@ -347,16 +457,21 @@ export function readMountain(buffer: ArrayBuffer) {
     const spot = locate(x, z);
     if (!spot || Math.abs(spot.d) > LIMIT + 8) return true;
     for (const [end, dir] of [[0, -1], [length, 1]] as const) {
+      if (!end && plainAt(x, z) > 0) continue;
       const p = pointAt(end);
       if (Math.hypot(x - p.x, z - p.z) < PAST_END && ((x - p.x) * Math.sin(p.yaw) - (z - p.z) * Math.cos(p.yaw)) * dir > -1) return true;
     }
     return false;
   };
   const surfaceAt = (x: number, z: number): SurfaceKind => {
+    if (plainAt(x, z) === 1) {
+      const { a, r } = corner0.from(x, z);
+      if (STREETS.some((t) => [[t.a0, t.a1, t.r0, t.r1], ...t.walks].some(([a0, a1, r0, r1]) => a > a0 && a < a1 && r > r0 && r < r1))) return "road";
+    }
     const spot = locate(x, z);
     const a = Math.abs(spot?.d ?? 99);
     const extra = spot ? extraAt(spot.s, spot.d) : 0;
-    if (a <= HALF_WIDTH + 0.1 || (extra > 0 && a < HALF_WIDTH + SHOULDER + extra)) return "road";
+    if (a <= HALF_WIDTH + 0.1 || (extra > 0 && a < HALF_WIDTH + SHOULDER + extra && !(spot && spot.s > WORKS.from - 20 && spot.s < WORKS.to + 20))) return "road";
     return a < HALF_WIDTH + SHOULDER + 0.6 || wild.sandAt(x, z) > 0.5 ? "dirt" : "grass";
   };
 
@@ -371,7 +486,11 @@ export function readMountain(buffer: ArrayBuffer) {
       return { what, x: p.x, z: p.z, y: heightAt(p.x, p.z) };
     });
   /** How tall something may stand here: nothing in a viewpoint, and below eye level where one looks out. */
+  const [townAt, worksAt] = [pointAt(TOWN.to / 2), pointAt((WORKS.from + WORKS.to) / 2)];
   const room = (x: number, z: number, y: number): number => {
+    /* Clear of the shops and the diggers, crowns and all. */
+    if (plainAt(x, z, 5) === 1 || (steadAt(x, z, 4)?.k ?? 0) === 1) return 0;
+    if ([townAt, worksAt].some((p) => Math.hypot(x - p.x, z - p.z) < 160) && legs(x, z).some((q) => ((e) => e > 0 && Math.abs(q.d) < HALF_WIDTH + SHOULDER + e + 4)(padAt(q.s, q.d)))) return 0;
     for (const l of lots) {
       if (Math.abs(x - l.x) > 190 || Math.abs(z - l.z) > 190) continue;
       if (legs(x, z).some((q) => extraAt(q.s, q.d) > 0 && Math.abs(q.d) < HALF_WIDTH + SHOULDER + extraAt(q.s, q.d) + 2.5)) return 0;
@@ -381,9 +500,35 @@ export function readMountain(buffer: ArrayBuffer) {
       const along = Math.abs(dx * Math.sin(yaw) - dz * Math.cos(yaw));
       if (out < -LOT.deep - 1) continue;
       if (out < 4 && along < LOT.half + LOT.ramp + 3) return 0;
-      if (along < LOT.half + 6 + out * 0.8) return Math.max(0, l.y - 0.5 - y);
+      /* On the way down to the big lake, under the line from the wall to the near shore, so the water shows. */
+      const near = LAKE_VIEW.out - LAKE_VIEW.r;
+      const drop = l.s === LAKE_VIEW.s && out < near + 24 ? (LAKE_VIEW.below * Math.min(out, near)) / near : 0;
+      if (along < LOT.half + 6 + out * 0.8) return Math.max(0, l.y - 0.5 - drop - y);
     }
     return 999;
+  };
+
+  /* Redwoods and oaks in rows all the way round the big lake, each kept with the stretch of road it is nearest to. */
+  let ringed: (Tree & { section: number })[] | null = null;
+  const lakeside = () => {
+    if (ringed) return ringed;
+    ringed = [];
+    const home = Math.floor(LAKE_VIEW.s / SECTION);
+    for (const [row, back, every] of [[0, 11, 9], [1, 20, 10], [2, 31, 11], [3, 44, 13]])
+      for (let k = 0, count = Math.round((6.2832 * (big.r + back)) / every); k < count; k++) {
+        const wander = (n: number) => ((Math.sin(k * 127.1 + row * 311.7 + n * 74.7) * 43758.5453) % 1 + 1) % 1;
+        const a = ((k + row * 0.5 + (wander(1) - 0.5) * 0.7) / count) * 6.2832;
+        const r = shoreOf(big, a) + back + (wander(2) - 0.5) * 6;
+        const [x, z] = [big.x + Math.cos(a) * r, big.z + Math.sin(a) * r];
+        const spot = locate(x, z);
+        if ((spot && Math.abs(spot.d) < HALF_WIDTH + 6) || wild.bare(x, z)) continue;
+        const redwood = wander(3) < 0.72;
+        const y = heightAt(x, z);
+        const k2 = Math.min(0.62 + wander(4) * 0.55, room(x, z, y) / (redwood ? 52 : 25));
+        if (k2 < 0.24) continue;
+        ringed.push({ x, z, y, k: k2, yaw: wander(5) * 6.283, kind: redwood ? "redwood" : "oak", near: false, section: spot ? Math.floor(spot.s / SECTION) : home });
+      }
+    return ringed;
   };
 
   /* The forest, worked out one stretch at a time and always the same. */
@@ -434,6 +579,29 @@ export function readMountain(buffer: ArrayBuffer) {
           if (fits < 0.24) continue;
           out.push({ x: p.x, z: p.z, y, k: fits, yaw, kind: "redwood", near: d < 24, wide: fits === k && d < HALF_WIDTH + 20 });
         }
+    /* The forest behind the block, which the rows along the road do not reach. */
+    if (!section)
+      for (let t = 0; t < 110; t++) {
+        const [a, r, k, yaw] = [-62 + rand() * 190, -50 + rand() * 185, 0.8 + rand() * 0.6, rand() * 6.283];
+        const p = corner0.at(a, r);
+        const y = heightAt(p.x, p.z);
+        if (a > 40 && r < 40 || a > 0 && r < 0 || !room(p.x, p.z, y) || wild.bare(p.x, p.z) || out.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 20)) continue;
+        out.push({ x: p.x, z: p.z, y, k, yaw, kind: rand() < 0.75 ? "redwood" : "oak", near: true });
+      }
+    /* Young redwoods, thick round the outside of every tight bend: whoever runs wide meets one before the slope takes them. */
+    for (const [from, deep] of [[4.2, 2.6], [7.4, 3], [11, 4], [15.5, 5]])
+      for (let u = rand() * 2.6; u < SECTION; u += 2.3 + rand() * 0.9) {
+        const s = section * SECTION + u;
+        const [d, k, yaw] = [HALF_WIDTH + from + rand() * deep, 0.5 + rand() * 0.32, rand() * 6.283];
+        const bend = bendAt(s);
+        if (Math.abs(bend) < 0.021 || s > length - 6 || s < 14 || onBridge(s) || sides.some((r) => Math.abs(r.s - s) < 8 && d < 26)) continue;
+        const p = pointAt(s, -Math.sign(bend) * d);
+        if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + 3.6) || wild.bare(p.x, p.z) || out.some((t) => (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < 4)) continue;
+        const y = heightAt(p.x, p.z);
+        const fits = Math.min(k, room(p.x, p.z, y) / 52);
+        if (fits >= 0.24) out.push({ x: p.x, z: p.z, y, k: fits, yaw, kind: "redwood", near: d < 24 });
+      }
+    for (const t of lakeside()) if (t.section === section) out.push(t);
     forest.set(section, out);
     if (forest.size > 300) forest.delete(forest.keys().next().value as number);
     return out;
@@ -461,7 +629,7 @@ export function readMountain(buffer: ArrayBuffer) {
   /** A safe speed for the bend at `s`, m/s: what an advisory sign is based on. */
   const bendSpeed = (s: number) => Math.min(20, Math.sqrt(3.1 / Math.max(1e-3, Math.abs(bendAt(s)))));
   const placeAt = (s: number): string => {
-    let name = "Waterman Gap";
+    let name = s < TOWN.to + TOWN.ramp ? "Boulder Creek" : "Waterman Gap";
     for (const r of sides) if (r.s > 2000 && r.s < s + 40 && r.s < length - 100) name = r.name;
     return s > length - 160 ? "Big Basin Redwoods" : name;
   };
@@ -473,11 +641,27 @@ export function readMountain(buffer: ArrayBuffer) {
   for (let s = 90, k = 0; s < length - 60; k++, s += 95 + ((k * 7919) % 150)) {
     const side = (k * 31) % 5 < 2 ? -1 : 1;
     const d = side * (HALF_WIDTH + 1.55);
+    if (s < TOWN.to + TOWN.ramp + 10 || (side === WORKS.side && s > WORKS.from - 24 && s < WORKS.to + 24)) continue;
     const near = Array.from({ length: 9 }, (_, i) => s - 12 + i * 3);
     if (near.some((q) => Math.abs(bendAt(q)) > 0.022 || dropAt(q, side) || onBridge(q)) || sides.some((r) => Math.abs(r.s - s) < 22) || VIEWS.some(([v]) => Math.abs(v - s) < 60)) continue;
     const p = pointAt(s, d);
     if (legs(p.x, p.z).some((q) => Math.abs(q.s - s) > 30 && Math.abs(q.d) < HALF_WIDTH + 4) || wild.bare(p.x, p.z)) continue;
     parked.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: p.yaw + (side < 0 ? Math.PI : 0) + (((k * 13) % 7) - 3) * 0.012, pitch: Math.atan2(levelAt(s + 2) - levelAt(s - 2), 4) * side, s, d });
+  }
+
+  /* In town: along both curbs, and nose in at the market. */
+  for (const [s, side] of [[33, 1], [40, 1], [54, 1], [77, 1], [84, 1], [91, 1], [107, 1], [122, 1], [136, 1], [62.5, -1], [112, -1], [119, -1], [134, -1]] as const) {
+    const d = side * (HALF_WIDTH + 3.3);
+    const p = pointAt(s, d);
+    parked.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: p.yaw + (side < 0 ? Math.PI : 0) + Math.sin(s) * 0.015, pitch: Math.atan2(levelAt(s + 2) - levelAt(s - 2), 4) * side, s, d });
+  }
+  for (const [a, r, turn] of [[-11, 30, 1], [-11, 47, 1], [-11, -22, 1], [-2.6, 44, -1], [-2.6, 24, -1], [22, 70.7, 0], [36, 65.4, 2], [68.3, 45, 1], [63.1, 33, -1]]) {
+    const p = corner0.at(a, r);
+    parked.push({ ...p, y: heightAt(p.x, p.z), yaw: start.yaw + (turn * Math.PI) / 2, pitch: 0, s: 60, d: 40 });
+  }
+  for (const s of [72, 75.2, 81.6, 91.2, 97.6]) {
+    const p = pointAt(s, -13.2);
+    parked.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: p.yaw - Math.PI / 2, pitch: 0, s, d: -13.2 });
   }
 
   /* And a few at each viewpoint, nose to the wall. */
@@ -491,9 +675,9 @@ export function readMountain(buffer: ArrayBuffer) {
   });
 
   return {
-    parked, lots, lotThings, extraAt, room,
+    corner: corner0, steads, steadAt, buildings, parked, lots, lotThings, extraAt, room,
     length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, dropAt, onBridge, collides, outOfBounds, surfaceAt,
-    treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
+    big, treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
     bounds: { minX: x0, maxX: x0 + w * cell, minZ: z0, maxZ: z0 + h * cell },
   };
 }

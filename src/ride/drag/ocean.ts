@@ -44,8 +44,10 @@ vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   /* Wind on the water, lighter and darker lanes. */
   c *= 0.84 + 0.34 * mid.b * (1.0 - kelp);
   /* Slow turquoise currents drifting along the coast. */
-  float drift = texture2D(seaNoise, at.xz * vec2(0.0031, 0.0012) + seaClock * vec2(0.0011, 0.0032)).g;
-  c += seaShoal * 0.3 * smoothstep(0.5, 0.78, drift) * (1.0 - smoothstep(300.0, 900.0, d)) * (1.0 - kelp);
+  if (d < 900.0) {
+    float drift = texture2D(seaNoise, at.xz * vec2(0.0031, 0.0012) + seaClock * vec2(0.0011, 0.0032)).g;
+    c += seaShoal * 0.3 * smoothstep(0.5, 0.78, drift) * (1.0 - smoothstep(300.0, 900.0, d)) * (1.0 - kelp);
+  }
   c = mix(c, seaShoal * 1.1, smoothstep(0.25, 0.8, lift) * 0.55);
   c *= seaLight;
   float face = max(0.1, dot(N, V));
@@ -55,14 +57,19 @@ vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   float hot = max(0.0, dot(R, seaDir));
   c += seaSun * (pow(hot, 240.0) * 1.7 * step(0.5, b.x + 0.5) + pow(hot, 22.0) * 0.1);
   /* Glints that wink on and off in a wide path under the sun or the moon. */
-  float wink = texture2D(seaNoise, at.xz * 0.19 + seaClock * vec2(0.05, -0.037)).b * texture2D(seaNoise, at.zx * 0.23 - seaClock * vec2(0.043, 0.031)).a;
-  c += seaSun * pow(hot, 9.0) * smoothstep(0.36, 0.5, wink) * 1.5 * exp(-far / 700.0);
+  float path = pow(hot, 9.0) * 1.5 * exp(-far / 700.0);
+  if (path > 0.004) {
+    float wink = texture2D(seaNoise, at.xz * 0.19 + seaClock * vec2(0.05, -0.037)).b * texture2D(seaNoise, at.zx * 0.23 - seaClock * vec2(0.043, 0.031)).a;
+    c += seaSun * smoothstep(0.36, 0.5, wink) * path;
+  }
   c = mix(c, vec3(0.86, 0.91, 0.93) * seaLight, clamp(foam, 0.0, 1.0));
   /* Under water the distance turns to deep blue water instead of haze. */
   c = mix(c, vec3(0.004, 0.02, 0.05), (1.0 - exp(-far / 3.5)) * seaUnder);
   /* Low banks of sea mist sliding over the water, far out. */
-  float mist = smoothstep(0.48, 0.74, texture2D(seaNoise, at.xz * vec2(0.00065, 0.0002) + seaClock * vec2(0.0003, 0.0007)).g) * smoothstep(160.0, 1100.0, far) * (1.0 - seaUnder);
-  c = mix(c, seaLow, 0.32 * mist);
+  if (far > 160.0) {
+    float mist = smoothstep(0.48, 0.74, texture2D(seaNoise, at.xz * vec2(0.00065, 0.0002) + seaClock * vec2(0.0003, 0.0007)).g) * smoothstep(160.0, 1100.0, far) * (1.0 - seaUnder);
+    c = mix(c, seaLow, 0.32 * mist);
+  }
   /* Air between here and there, never quite hiding it: the line of the horizon stays blue. */
   return mix(c, seaLow, 0.34 * (1.0 - exp(-far / 3600.0)) * (1.0 - seaUnder));
 }`;

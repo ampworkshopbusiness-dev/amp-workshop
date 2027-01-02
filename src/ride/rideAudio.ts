@@ -29,6 +29,18 @@ import { createMotorLoops, loadMotor, type MotorLoops } from "./motorLoops";
 import { createOtherBikes, type Ear, type HeardBike, type OtherBikes } from "./otherBikes";
 import type { Genre } from "./score";
 
+/** `walk` is a sidewalk: as hard as the road. */
+export type FootGroundKind = "road" | "walk" | "dirt" | "grass";
+/** Off the bike: boots, the toolbag, and the body meeting the ground. */
+export interface FootSounds {
+  step(ground: FootGroundKind, pace: number): void;
+  jump(ground: FootGroundKind): void;
+  land(ground: FootGroundKind, speed: number): void;
+  fall(ground: FootGroundKind, speed: number): void;
+  getUp(ground: FootGroundKind): void;
+  stroke(): void;
+}
+
 export interface RideAudioFrame {
   dt: number;
   speed: number;
@@ -68,7 +80,7 @@ export interface RideAudio {
   /** Two short beeps: out of lane. Lower and rougher for off the road. */
   warn(off: boolean): void;
   /** Junkyard spin, boosts and breaking gold. */
-  fx: SpinSounds & { power(): void; smash(big: boolean): void; grind(): void; whip(): void; thud(level: number): void };
+  fx: SpinSounds & { power(): void; smash(big: boolean): void; grind(): void; whip(): void; thud(level: number): void; foot: FootSounds };
   /** Skid trail, every frame: above 0 the tyre screeches, or scrapes on `loose` ground. */
   setSkid(level: number, speed?: number, loose?: boolean): void;
   setMuted(m: boolean): void;
@@ -610,6 +622,30 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     src.start(t);
     src.stop(t + secs);
   };
+  const vary = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+  /** One boot: heel, then sole. Hard on the road, a crunch on dirt, a soft brush in grass. */
+  const scuff = (ground: FootGroundKind, level: number, at: number) => {
+    const k = vary(0.88, 1.14);
+    if (ground === "road" || ground === "walk") {
+      note("sine", 165 * k, 62, at, 0.07, 0.3 * level);
+      hiss(at, 0.035, 2100 * k, 0.34 * level);
+      hiss(at + 0.05, 0.05, 3200 * k, 0.13 * level);
+    } else if (ground === "dirt") {
+      note("sine", 120 * k, 48, at, 0.08, 0.26 * level);
+      for (let i = 0; i < 4; i++) hiss(at + i * vary(0.014, 0.026), 0.035, vary(1500, 3800), vary(0.12, 0.28) * level);
+    } else {
+      note("sine", 98 * k, 42, at, 0.09, 0.28 * level);
+      hiss(at, 0.13, 1250 * k, 0.2 * level);
+      hiss(at + 0.05, 0.1, 4200 * k, 0.07 * level);
+    }
+  };
+  /** Tools knocking together in the bag. */
+  const rattle = (level: number, at: number) => {
+    for (let i = 0; i < 3; i++) {
+      const hz = vary(1900, 3600);
+      note("triangle", hz, hz * 0.96, at + i * vary(0.02, 0.045), 0.05, level * vary(0.4, 1));
+    }
+  };
   /* A minor pentatonic run: the rarer the prize, the further up it climbs. */
   const LADDER = [220, 261.6, 329.6, 392, 440, 523.3, 659.3, 784, 880, 1046.5, 1318.5, 1568];
   const fx: RideAudio["fx"] = {
@@ -651,6 +687,57 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       note("triangle", 170, 58, 0, 0.1, 0.4 * v);
       hiss(0, 0.09 + v * 0.05, 520, 0.7 * v);
       if (v > 0.55) note("sine", 340, 190, 0.012, 0.07, 0.2 * v);
+    },
+    foot: {
+      step(ground, pace) {
+        const v = 0.45 + 0.55 * clamp(pace / 6.4, 0, 1);
+        scuff(ground, v * vary(0.8, 1.1), 0);
+        /* The toolbag shifts on the back now and then. */
+        if (pace > 3 && Math.random() < 0.3) rattle(0.05 * v, 0.05);
+      },
+      jump(ground) {
+        scuff(ground, 0.9, 0);
+        hiss(0.02, 0.2, 900, 0.16, true);
+        rattle(0.07, 0.06);
+      },
+      land(ground, speed) {
+        const v = clamp(speed / 12, 0.25, 1);
+        note("sine", 105 * vary(0.9, 1.1), 38, 0, 0.16 + v * 0.14, 0.75 * v);
+        scuff(ground, 0.9 + v * 0.5, 0);
+        scuff(ground, 0.6 + v * 0.3, vary(0.045, 0.08));
+        rattle(0.14 * v, 0.03);
+      },
+      fall(ground, speed) {
+        const v = clamp(speed / 9, 0.2, 1);
+        /* The body first, then an elbow or a knee, then cloth sliding. */
+        note("sine", 88 * vary(0.9, 1.15), 30, 0, 0.3 + v * 0.2, v);
+        note("triangle", 190 * vary(0.9, 1.1), 62, 0, 0.09, 0.45 * v);
+        hiss(0, 0.08, 1500, 0.6 * v);
+        const second = vary(0.07, 0.13);
+        note("sine", 130 * vary(0.9, 1.1), 48, second, 0.15, 0.55 * v);
+        hiss(second, 0.06, 900, 0.4 * v);
+        hiss(second + 0.03, 0.22 + v * 0.3, ground === "road" || ground === "walk" ? 2600 : 1100, 0.22 * v);
+        if (v > 0.5) {
+          /* The helmet shell knocks. */
+          note("triangle", 620 * vary(0.9, 1.1), 410, 0.015, 0.06, 0.28 * v);
+          rattle(0.2 * v, 0.1);
+        }
+      },
+      getUp(ground) {
+        /* Gloves, two pushes, then a boot planted. Timed to `rising`. */
+        scuff(ground, 0.45, 0.42);
+        hiss(0.5, 0.4, 700, 0.1, true);
+        scuff(ground, 0.5, 1.05);
+        hiss(1.1, 0.45, 800, 0.12, true);
+        rattle(0.08, 1.3);
+        scuff(ground, 0.8, 1.75);
+        scuff(ground, 0.6, 2.25);
+      },
+      stroke() {
+        hiss(0, 0.5, 950 * vary(0.8, 1.2), 0.2, true);
+        hiss(0.42, 0.5, 1300, 0.16);
+        for (let i = 0; i < 3; i++) note("sine", vary(380, 620), vary(700, 1000), 0.3 + i * vary(0.06, 0.12), 0.06, 0.05);
+      },
     },
     whip() {
       hiss(0, 0.28, 2400, 0.4);

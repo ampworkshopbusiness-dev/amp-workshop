@@ -230,7 +230,32 @@ for (const mps of [8, 12.5, 20, 30]) {
   if (blocked + hard > rides * 0.1) fail("the banks are too steep to ride");
   if (steps) fail("the ground has a step in it");
   if (w.lakes.length < 20 || w.creeks.length < 12 || w.sands.length < 40) fail("not enough to find");
-  for (const l of w.lakes) if (Math.abs(map.locate(l.x, l.z)?.d ?? 99) < l.r + 10) fail("a lake is on the road");
+  for (const l of w.lakes)
+    for (let a = 0; a < 6.28; a += 0.2) if (Math.abs(map.locate(l.x + Math.cos(a) * l.r, l.z + Math.sin(a) * l.r)?.d ?? 99) < 10) fail("a lake is on the road");
+  const round = map.stretchesNear(map.big.x, map.big.z, 420, 48);
+  const shore = [...round].flatMap((s) => map.treesIn(s)).filter((t) => Math.hypot(t.x - map.big.x, t.z - map.big.z) < map.big.r * 1.17 + 50);
+  console.log(`          the big lake is ${Math.round(map.big.r * 2)} m across with ${shore.length} trees round it`);
+  if (shore.length < 120 || shore.some((t) => w.inLake(t.x, t.z))) fail("the big lake needs its trees, on dry land");
+  /* A bike that runs wide in a hairpin should find a tree, not slide down the hill. */
+  let [wide, met, gone] = [0, 0, 0];
+  for (let s = 200; s < map.length - 100; s += 3) {
+    const bend = map.bendAt(s);
+    if (Math.abs(bend) < 0.03 || map.onBridge(s) || M.VIEWS.some(([v]) => Math.abs(v - s) < 60) || map.sides.some((r) => Math.abs(r.s - s) < 26)) continue;
+    const p = map.pointAt(s, 0);
+    for (const turn of [0.1, 0.3, 0.5]) {
+      const yaw = p.yaw - Math.sign(bend) * turn;
+      wide++;
+      for (let r = 2; r < 60; r += 0.4) {
+        const [x, z] = [p.x + Math.sin(yaw) * r, p.z - Math.cos(yaw) * r];
+        if (!map.standing(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < map.trunkOf(t) + 0.4)) continue;
+        met++;
+        gone += r;
+        break;
+      }
+    }
+  }
+  console.log(`hairpins: ${Math.round((met / wide) * 100)}% of bikes that run wide meet a tree, ${(gone / met).toFixed(0)} m on (${wide} tried)`);
+  if (met / wide < 0.85) fail("too easy to miss the trees in a hairpin");
   /* Cutting a corner must not count: only road that was ridden does. */
   const run = M.newRun("switchbacks");
   const [from] = M.spanOf("switchbacks");
