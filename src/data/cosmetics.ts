@@ -140,7 +140,7 @@ const FINISHES = {
   gloss: { id: "gloss", label: "Gloss paint", metal: 0.12, rough: 0.3 },
   powder: { id: "powder", label: "Powdercoat", metal: 0, rough: 0.82 },
   anodized: { id: "anodized", label: "Anodized", metal: 0.92, rough: 0.3, shine: 0.7 },
-  chrome: { id: "chrome", label: "Chrome", metal: 1, rough: 0.05, color: 0xf2f5f8, shine: 1.25 },
+  chrome: { id: "chrome", label: "Chrome", metal: 1, rough: 0.04, color: 0xe3e8ee, shine: 1.05 },
   blackout: { id: "blackout", label: "Matte black", metal: 0.05, rough: 0.92, color: 0x0b0c0e },
   carbon: { id: "carbon", label: "Carbon fiber", metal: 0.35, rough: 0.24, color: 0x23272d },
 } satisfies Record<string, FinishOption>;

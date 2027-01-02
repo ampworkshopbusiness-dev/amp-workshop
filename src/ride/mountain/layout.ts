@@ -59,6 +59,8 @@ export const SECTION = 48;
 /** The viewpoints: a straight, level lot beside the road where the hill falls away and the valley is
     open. Found by checking the sight lines over the real hills. Metres along the road, and the side. */
 export const VIEWS: [number, 1 | -1][] = [[1930, 1], [3910, -1], [5810, -1], [8090, -1], [9650, 1], [11550, 1]];
+/** How deep the dips in the road are. */
+const ROLL = 2;
 /** Half as long as it is, how far out it reaches past the gravel, and the taper at each end. */
 export const LOT = { half: 21, deep: 13, ramp: 14 };
 export interface Lot {
@@ -95,10 +97,6 @@ export function readMountain(buffer: ArrayBuffer) {
     }
   }
   const length = (n - 1) * step;
-  /* The lowest point of the road is zero, so nothing here looks like a tunnel to the ride. */
-  let floor = Infinity;
-  for (let i = 0; i < n; i++) floor = Math.min(floor, road[i * 3 + 2]);
-
   const at = (i: number, k: number) => road[Math.min(n - 1, Math.max(0, i)) * 3 + k];
   const X = (i: number) => at(i, 0);
   const Z = (i: number) => at(i, 1);
@@ -114,6 +112,32 @@ export function readMountain(buffer: ArrayBuffer) {
     for (let k = -2; k <= 2; k++) sum += (yaws[Math.min(n - 1, Math.max(0, i + (k + 1) * FINER))] - yaws[Math.min(n - 1, Math.max(0, i + (k - 1) * FINER))]) / (2 * head.step);
     bends[i] = sum / 5;
   }
+  /* The map's heights are smoothed over hundreds of meters. The dips and crests you feel on the real road are put back:
+     level at both ends, beside the overlooks, over the creeks, at the side roads, round tight bends and where the road doubles back beside itself. */
+  const calm = (s: number): number => {
+    let k = Math.min(ease((s - 70) / 90), ease((length - 70 - s) / 90), 1 - ease((Math.abs(bends[Math.round(s / step)]) - 0.025) / 0.035));
+    for (const [v] of VIEWS) k = Math.min(k, ease((Math.abs(s - v) - LOT.half - LOT.ramp - 8) / 70));
+    for (const [a, b] of bridges) k = Math.min(k, ease((Math.max(a - s, s - b) - 12) / 50));
+    for (const r of sides) k = Math.min(k, ease((Math.abs(s - r.s) - 16) / 50));
+    return k;
+  };
+  const keep = new Float32Array(n);
+  const dips = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    keep[i] = calm(i * step);
+    for (let j = 0; j < n && keep[i] > 0; j += FINER) if (Math.abs(j - i) * step > 90) keep[i] = Math.min(keep[i], ease((Math.hypot(road[j * 3] - road[i * 3], road[j * 3 + 1] - road[i * 3 + 1]) - 26) / 30));
+  }
+  /* Eased in and out along the road, so the dips never start with a jolt. */
+  const reach = Math.round(24 / step);
+  for (let i = 0; i < n; i++) {
+    const s = i * step;
+    let k = 0;
+    for (let j = -reach; j <= reach; j++) k += (keep[Math.min(n - 1, Math.max(0, i + j))] * (1 + Math.cos((Math.PI * j) / (reach + 1)))) / (2 * reach + 2);
+    road[i * 3 + 2] += dips[i] = k * ROLL * (Math.sin(s / 27) + 0.65 * Math.sin(s / 17.3 + 1.1) + 0.8 * Math.sin(s / 61 + 2));
+  }
+  /* The lowest point of the road is zero, so nothing here looks like a tunnel to the ride. */
+  let floor = Infinity;
+  for (let i = 0; i < n; i++) floor = Math.min(floor, road[i * 3 + 2]);
   const mix = (a: ArrayLike<number>, s: number) => {
     const u = Math.min(n - 1.001, Math.max(0, s / step));
     const i = Math.floor(u);
@@ -232,7 +256,10 @@ export function readMountain(buffer: ArrayBuffer) {
     const [u, v] = [(x - x0) / cell, (z - z0) / cell];
     const [i, j] = [Math.floor(u), Math.floor(v)];
     const [a, b] = [u - i, v - j];
-    return (raw(i, j) * (1 - a) + raw(i + 1, j) * a) * (1 - b) + (raw(i, j + 1) * (1 - a) + raw(i + 1, j + 1) * a) * b;
+    /* The ground beside a dip goes down with it, so the bank is no steeper than it was. */
+    const by = legs(x, z)[0];
+    const near = by ? dips[Math.round(Math.min(length, Math.max(0, by.s)) / step)] * (1 - ease((Math.abs(by.d) - HALF_WIDTH) / 24)) : 0;
+    return (raw(i, j) * (1 - a) + raw(i + 1, j) * a) * (1 - b) + (raw(i, j + 1) * (1 - a) + raw(i + 1, j + 1) * a) * b + near;
   };
   const wild = growWild({ length, pointAt, hill, roadGap: (x, z) => Math.abs(locate(x, z)?.d ?? 99) });
   /* The land at each corner of the ground mesh, kept because a ride asks for the same few again and again. */

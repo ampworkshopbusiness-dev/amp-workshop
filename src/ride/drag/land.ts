@@ -2,7 +2,8 @@ import type * as THREE from "three";
 import { boulderGeometry } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { bush, createTreeKit, type TreeKind } from "../trees";
-import { overlookLane } from "./overlooks";
+import { bend, lifted } from "./layout";
+import { onOverlook, SHELF, shelfAt } from "./overlooks";
 
 type Three = typeof import("three");
 
@@ -71,7 +72,10 @@ export const cliffTrail = (over: number, z: number): { w: number; y: number } =>
   return { w, y };
 };
 /** Height of the sea cliff `over` metres past the ocean edge of the road, down to where the beach takes over. */
-export const cliffHeight = (over: number, z: number): number => {
+export const cliffHeight = (seaward: number, z: number): number => {
+  /* Beside a parking lot the cliff stands farther out, and falls to the same beach in less room. */
+  const shelf = SHELF * shelfAt(z);
+  const over = seaward >= 22 ? seaward : (Math.max(0, seaward - shelf) * 22) / (22 - shelf);
   /* The shoulder rounds over into the cliff face instead of breaking on a hard lip. */
   const past = Math.max(0, over - 2.4);
   const k = smooth(2.4, 6.2, over);
@@ -81,7 +85,7 @@ export const cliffHeight = (over: number, z: number): number => {
   /* At the foot the rock stops just under the sand and sea bed instead of plunging into the void:
      the cliff mesh hugs the beach all the way out, so no gap opens at the bottom of the cliff. */
   const base = Math.max(rock, over > 17 ? sandFloor(over) - 0.06 : -Infinity);
-  const tr = cliffTrail(over, z);
+  const tr = cliffTrail(seaward, z);
   return tr.w > 0 ? base + (tr.y - base) * tr.w : base;
 };
 
@@ -113,7 +117,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     for (let k = 0; k <= rows; k++) {
       const z = -(n * long + (k / rows) * long);
       cols.forEach((out, i) => {
-        pos.push(-edge - out, landHeight(out, z), z + n * long);
+        pos.push(-edge - out + bend(z), lifted(landHeight(out, z), z), z + n * long);
         const patch = wrap(out, z, 40, 21) * 0.6 + wrap(out, z, 15, 25) * 0.4;
         c.copy(scrub).lerp(moss, smooth(0.4, 0.75, patch)).lerp(straw, smooth(0.62, 0.8, wrap(out, z, 60, 33)) * 0.85);
         if (out < 12 && out > 2.5) c.lerp(red, 0.75 * smooth(0.3, 0.6, wrap(out, z, 30, 41)));
@@ -129,7 +133,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     for (let k = 0; k <= rows; k++) {
       const z = -(n * long + (k / rows) * long);
       drops.forEach((over, i) => {
-        pos.push(edge + over, cliffHeight(over, z), z + n * long);
+        pos.push(edge + over + bend(z), lifted(cliffHeight(over, z), z), z + n * long);
         c.copy(scrub).lerp(straw, wrap(over, z, 40, 61) * 0.7).lerp(red, over > 3 ? 0.35 : 0.1);
         /* Ice plant spilling over the lip, bare rock ribs below it, and layers of paler stone further down. */
         c.lerp(iceplant, (over > 0.8 && over < 9 ? 0.75 : 0) * smooth(0.52, 0.68, wrap(over, z, 24, 71)));
@@ -189,10 +193,10 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         for (let tries = 0; p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.6 && tries < 6; tries++) p = where();
         if (p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.6) continue;
         /* Nor on an overlook, or close enough to one to hang over it. */
-        if (p.out < 0 && -p.out - across < 4 && overlookLane(p.z - n * long)) continue;
+        if (p.out < 0 && onOverlook(-p.out - edge, p.z - n * long, 1.6)) continue;
         const [s, tall] = size(p.out);
         const y = p.out < 0 ? cliffHeight(-p.out - across, p.z - n * long) : landHeight(p.out, p.z - n * long);
-        obj.position.set(-edge - p.out, y - sink * s, p.z);
+        obj.position.set(-edge - p.out + bend(p.z - n * long), lifted(y, p.z - n * long) - sink * s, p.z);
         obj.rotation.set(0, rand() * 6.283, 0);
         obj.scale.set(s, s * tall, s);
         obj.updateMatrix();
@@ -333,7 +337,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   };
   const writeTree = (t: Tree, z: number) => {
     if (t.slot < 0) return;
-    p4.set(t.x, landHeight(t.out, z) - t.sink * t.s, z);
+    p4.set(t.x + bend(z), lifted(landHeight(t.out, z), z) - t.sink * t.s, z);
     q4.setFromEuler(e4.set(0, t.yaw, 0));
     s4.set(t.s, t.s * t.sy, t.s);
     m4.compose(p4, q4, s4);

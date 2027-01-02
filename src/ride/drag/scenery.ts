@@ -2,8 +2,10 @@ import type * as THREE from "three";
 import type { Obstacle } from "../city/layout";
 import { SUN_NIGHT } from "../sunlight";
 import { cliffHeight, cliffTrail, landHeight } from "./land";
-import { HALF_WIDTH, SAND, STRIP_LENGTH } from "./layout";
+import { HALF_WIDTH, SAND, STRIP_LENGTH, bend, lifted, rise } from "./layout";
+import { onOverlook } from "./overlooks";
 import { SEA_ROCK } from "./rockFoam";
+import { createShips } from "./ships";
 
 type Three = typeof import("three");
 const E = HALF_WIDTH + SAND;
@@ -33,6 +35,11 @@ export function createScenery(
       obj.rotation.set(0, 0, 0);
       obj.scale.set(1, 1, 1);
       place(i);
+      /* Made for a straight, level road: moved onto the real one. */
+      if (to === root) {
+        obj.position.x += bend(obj.position.z);
+        obj.position.y = lifted(obj.position.y, obj.position.z);
+      }
       obj.updateMatrix();
       m.setMatrixAt(i, obj.matrix);
       if (tint) m.setColorAt(i, tint(i));
@@ -63,8 +70,8 @@ export function createScenery(
     const [over, z] = [Math.max(0.9, m.over + (rand() - 0.5) * 2.4), m.z + (rand() - 0.5) * 6];
     obj.position.set(E + over, cliffHeight(over, z) + 0.12 + rand() * 0.16, z);
     obj.rotation.set(0, rand() * 6, 0);
-    /* No ice plant on the dirt trail down to the beach. */
-    obj.scale.setScalar(cliffTrail(over, z).w > 0.12 ? 0.0001 : 0.7 + rand() * 0.7);
+    /* No ice plant on the dirt trail down to the beach, nor on the tar of a parking lot. */
+    obj.scale.setScalar(cliffTrail(over, z).w > 0.12 || onOverlook(E + over, z, 0.4) ? 0.0001 : 0.7 + rand() * 0.7);
   }, (i) => blooms[((i % mats.length) % 3) + (i % 13 === 0 ? 1 : 0)]);
 
   /* Gulls riding the air above the cliff, circling slowly and keeping up with the bike. */
@@ -243,15 +250,15 @@ export function createScenery(
     g.add(beam);
     lights.push(beam);
     g.scale.setScalar(3.4);
-    g.position.set(E + 165, o.dropTo + 5, z);
+    g.position.set(E + 165 + bend(z), o.dropTo + 5, z);
     root.add(g);
     /* The rock is about 72 m across at the waterline. */
-    solids.push({ x: E + 165, z, r: 72, h: o.dropTo + 24, kind: "prop", what: "island" });
+    solids.push({ x: E + 165 + bend(z), z, r: 72, h: o.dropTo + 24, kind: "prop", what: "island" });
   }
 
-  /* Boats out past the surf. */
+  /* A few boats out past the surf. */
   const hull = new T.CylinderGeometry(1.5, 0.7, 1.4, 8).scale(1, 1, 3.4);
-  const boats = Array.from({ length: 22 }, () => ({ x: E + 210 + rand() * 900, z: along(), turn: rand() * 6, k: 0.9 + rand() * 0.8 }));
+  const boats = Array.from({ length: 9 }, () => ({ x: E + 210 + rand() * 900, z: along(), turn: rand() * 6, k: 0.9 + rand() * 0.8 }));
   const moor = (i: number) => (obj.position.set(boats[i].x, o.dropTo - 2.5, boats[i].z), obj.rotation.set(0, boats[i].turn, 0), obj.scale.setScalar(boats[i].k));
   scatter(hull, new T.MeshLambertMaterial({ color: 0xe9eef2 }), boats.length, moor);
   const sail = new T.BufferGeometry();
@@ -265,147 +272,17 @@ export function createScenery(
     const dx = Math.sin(b.turn);
     const dz = Math.cos(b.turn);
     for (const f of [-3.1, 0, 3.1])
-      solids.push({ x: b.x + dx * f * b.k, z: b.z + dz * f * b.k, r: 1.9 * b.k, h: o.dropTo - 2.5 + 0.7 * b.k, kind: "prop", what: "boat" });
+      solids.push({ x: b.x + bend(b.z) + dx * f * b.k, z: b.z + dz * f * b.k, r: 1.9 * b.k, h: o.dropTo - 2.5 + 0.7 * b.k, kind: "prop", what: "boat" });
   }
 
-  /* ---- big ships far out on the water: container ships, tankers and a ferry, crossing slowly past the coast */
+  /* ---- two big ships far out on the water, crossing slowly past the coast */
   const SEA_Y = o.dropTo - 3.05;
-  const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
-    const cv = document.createElement("canvas");
-    cv.width = w;
-    cv.height = h;
-    const c2 = cv.getContext("2d");
-    if (c2) draw(c2);
-    const tx = own(new T.CanvasTexture(cv));
-    tx.colorSpace = T.SRGBColorSpace;
-    return tx;
-  };
-  /* Rows of lit cabin windows and coloured shipping containers. */
-  const winTex = canvasTex(128, 32, (c2) => {
-    c2.fillStyle = "#26323c";
-    c2.fillRect(0, 0, 128, 32);
-    for (let j = 0; j < 2; j++)
-      for (let i = 0; i < 16; i++) {
-        c2.fillStyle = (i + j * 3) % 6 === 0 ? "#2b3742" : (i + j) % 2 ? "#ffe1a0" : "#ffd180";
-        c2.fillRect(4 + i * 8, 5 + j * 14, 5, 7);
-      }
-  });
-  const contTex = canvasTex(128, 64, (c2) => {
-    const cols = ["#b3452f", "#2c5d8a", "#d08a2f", "#6b7c4a", "#8d8f94", "#9c3b55", "#c9b04b"];
-    c2.fillStyle = "#3e4850";
-    c2.fillRect(0, 0, 128, 64);
-    for (let x = 0; x < 16; x++)
-      for (let y = 0; y < 4; y++) {
-        c2.fillStyle = cols[Math.floor(rand() * cols.length)];
-        c2.fillRect(x * 8 + 1, y * 16 + 1, 6, 14);
-        c2.fillStyle = "rgba(0,0,0,.22)";
-        c2.fillRect(x * 8 + 1, y * 16 + 12, 6, 3);
-      }
-  });
-  const wakeTex = canvasTex(64, 128, (c2) => {
-    const gr = c2.createLinearGradient(0, 0, 0, 128);
-    gr.addColorStop(0, "rgba(255,255,255,.85)");
-    gr.addColorStop(0.25, "rgba(235,246,252,.5)");
-    gr.addColorStop(1, "rgba(235,246,252,0)");
-    c2.fillStyle = gr;
-    c2.beginPath();
-    c2.moveTo(26, 0);
-    c2.lineTo(38, 0);
-    c2.lineTo(62, 128);
-    c2.lineTo(2, 128);
-    c2.closePath();
-    c2.fill();
-  });
-  const sBox = own(new T.BoxGeometry(1, 1, 1));
-  const sCyl = own(new T.CylinderGeometry(1, 1, 1, 8));
-  const sBow = own(new T.ConeGeometry(0.5, 1, 4).rotateY(Math.PI / 4).rotateX(-Math.PI / 2));
-  const sDot = own(new T.SphereGeometry(1, 6, 4));
-  const sHull = own(new T.MeshLambertMaterial({ color: 0x39414b }));
-  const sRed = own(new T.MeshLambertMaterial({ color: 0x7c3a2d }));
-  const sWhite = own(new T.MeshLambertMaterial({ color: 0xe6eaee }));
-  const sDeck = own(new T.MeshLambertMaterial({ color: 0x9a8a72 }));
-  const sBlue = own(new T.MeshLambertMaterial({ color: 0x2c4d6e }));
-  const sFunnel = own(new T.MeshLambertMaterial({ color: 0xb33a30 }));
-  const sCont = own(new T.MeshLambertMaterial({ map: contTex }));
-  const sWin = own(new T.MeshBasicMaterial({ map: winTex, color: 0x6f8794 }));
-  const sLamp = own(new T.MeshBasicMaterial({ color: 0x8b9aa4 }));
-  const sWake = own(new T.MeshBasicMaterial({ map: wakeTex, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
-  const sWakeGeo = own(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
-  const addPart = (g: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0) => {
-    const m = new T.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.scale.set(sx, sy, sz);
-    m.rotation.x = rx;
-    m.userData.noShade = true;
-    g.add(m);
-    return m;
-  };
-  const makeShip = (kind: number) => {
-    const g = new T.Group();
-    let len = 110;
-    let beam = 18;
-    if (kind === 0) {
-      /* Container ship: dark hull with a red boot top, stacked boxes, bridge and funnel aft. */
-      len = 128;
-      beam = 20;
-      addPart(g, sBox, sHull, 0, 3.6, 0, beam, 9, len);
-      addPart(g, sBox, sRed, 0, -1.6, 0, beam * 0.96, 2.6, len * 0.92);
-      addPart(g, sBow, sHull, 0, 3.6, -len / 2 - 5, beam * 0.95, 9, 13);
-      addPart(g, sBox, sCont, 0, 9.0, -12, beam * 0.88, 5.4, len * 0.62);
-      addPart(g, sBox, sCont, 0, 13.4, -20, beam * 0.8, 4.2, len * 0.36);
-      addPart(g, sBox, sWhite, 0, 13.6, 47, beam * 0.84, 11, 16);
-      addPart(g, sBox, sWin, 0, 15.4, 38.7, beam * 0.82, 3.2, 0.7);
-      addPart(g, sBox, sWhite, 0, 20.5, 44, beam * 0.55, 3, 8);
-      addPart(g, sBox, sWin, 0, 20.5, 39.7, beam * 0.5, 2, 0.6);
-      addPart(g, sBox, sFunnel, 0, 24, 50, 5, 6.5, 6);
-      addPart(g, sCyl, sHull, 0, 29, 53, 0.4, 8, 0.4);
-      addPart(g, sDot, sLamp, 0, 33.2, 53, 0.9, 0.9, 0.9);
-    } else if (kind === 1) {
-      /* Tanker: long dark hull, pipe run along the deck, house and funnel at the stern. */
-      len = 138;
-      beam = 19;
-      addPart(g, sBox, sHull, 0, 3.2, 0, beam, 8, len);
-      addPart(g, sBox, sRed, 0, -1.5, 0, beam * 0.96, 2.4, len * 0.92);
-      addPart(g, sBow, sHull, 0, 3.2, -len / 2 - 5, beam * 0.95, 8, 13);
-      addPart(g, sCyl, sDeck, 0, 8.0, -4, 0.7, len * 0.7, 0.7, Math.PI / 2);
-      addPart(g, sBox, sDeck, 0, 7.5, -4, beam * 0.5, 0.6, len * 0.7);
-      addPart(g, sBox, sWhite, 0, 12.5, 55, beam * 0.8, 11, 13);
-      addPart(g, sBox, sWin, 0, 14, 48, beam * 0.78, 3.2, 0.7);
-      addPart(g, sBox, sFunnel, 0, 20.5, 59, 4.6, 6, 5.5);
-      addPart(g, sCyl, sHull, 0, 25, 62, 0.35, 8, 0.35);
-      addPart(g, sDot, sLamp, 0, 29.2, 62, 0.9, 0.9, 0.9);
-      /* Deck crane amidships. */
-      addPart(g, sCyl, sWhite, 0, 11, 18, 1.4, 8, 1.4);
-      addPart(g, sBox, sWhite, 0, 14.5, 12, 1.2, 1.2, 14);
-    } else {
-      /* Ferry: white hull, two decks of lit windows, red funnel. */
-      len = 76;
-      beam = 16;
-      addPart(g, sBox, sWhite, 0, 2.8, 0, beam, 7, len);
-      addPart(g, sBox, sBlue, 0, 6.6, 0, beam * 1.01, 1.2, len * 0.98);
-      addPart(g, sBow, sWhite, 0, 2.8, -len / 2 - 4, beam * 0.95, 7, 10);
-      addPart(g, sBox, sWhite, 0, 8.6, 0, beam * 0.86, 4.4, len * 0.8);
-      addPart(g, sBox, sWin, 0, 9.2, -len * 0.405, beam * 0.84, 2.2, 0.7);
-      addPart(g, sBox, sWin, -beam * 0.435, 9.2, 0, 0.7, 2.2, len * 0.78);
-      addPart(g, sBox, sWin, beam * 0.435, 9.2, 0, 0.7, 2.2, len * 0.78);
-      addPart(g, sBox, sWhite, 0, 12.6, 4, beam * 0.72, 3.8, len * 0.6);
-      addPart(g, sBox, sWin, 0, 13, -len * 0.305, beam * 0.7, 1.9, 0.7);
-      addPart(g, sBox, sWin, -beam * 0.365, 13, 4, 0.6, 1.9, len * 0.58);
-      addPart(g, sBox, sWin, beam * 0.365, 13, 4, 0.6, 1.9, len * 0.58);
-      addPart(g, sBox, sFunnel, 0, 16.8, 12, 4.2, 5, 5.5);
-      addPart(g, sCyl, sHull, 0, 21, 16, 0.35, 7, 0.35);
-      addPart(g, sDot, sLamp, 0, 24.8, 16, 0.85, 0.85, 0.85);
-    }
-    /* The white wake trailing behind the stern. */
-    const wake = addPart(g, sWakeGeo, sWake, 0, 0.08, len / 2 + len * 0.45, beam * 1.7, 1, len * 1.1);
-    wake.renderOrder = 1;
-    return { g, len, beam };
-  };
-  const shipSpecs: [number, number][] = o.small ? [[0, 540], [2, 660]] : [[0, 455], [1, 545], [0, 665], [2, 420], [1, 780]];
+  const fleet = createShips(T, own, rand);
+  const shipSpecs: ["container" | "ferry", number][] = o.small ? [["container", 320]] : [["ferry", 300], ["container", 410]];
   const ships = shipSpecs.map(([kind, away]) => {
-    const { g, len, beam } = makeShip(kind);
+    const { g, len, beam } = fleet[kind]();
     root.add(g);
-    return { g, len, beam, x: E + away + rand() * 70, off: rand() * 2900, speed: (2.2 + rand() * 2.6) * (rand() < 0.5 ? -1 : 1), phase: rand() * 6.283, wz: 0 };
+    return { g, len, beam, x: E + away + rand() * 20, off: rand() * 2900, speed: (2.2 + rand() * 2.6) * (rand() < 0.5 ? -1 : 1), phase: rand() * 6.283, wz: 0 };
   });
 
   /* ---- the night sky over the water, travelling with the bike */
@@ -464,9 +341,7 @@ export function createScenery(
       beamMat.opacity = day ? 0 : rain ? 0.5 : 0.34;
       masts.visible = night;
       gulls.visible = day && !rain;
-      /* Ship cabin windows glow at night and sit dark by day. */
-      sWin.color.setHex(day ? 0x6f8794 : 0xffffff);
-      sLamp.color.setHex(day ? 0x8b9aa4 : 0xffe6a8);
+      fleet.set(day);
     },
     step(x: number, z: number, now: number) {
       sky.position.set(x, 0, z);
@@ -477,6 +352,8 @@ export function createScenery(
         obj.rotation.set(0, -a + (i % 2 ? Math.PI : 0), (i % 2 ? 1 : -1) * 0.3);
         obj.scale.set(1, 1 + 1.6 * Math.max(0, Math.sin(now * 5 + i * 1.7)) * (Math.sin(now * 0.4 + i) > 0.4 ? 1 : 0), 1);
         obj.updateMatrix();
+        obj.matrix.elements[12] += bend(obj.position.z);
+        obj.matrix.elements[13] += rise(obj.position.z);
         gulls.setMatrixAt(i, obj.matrix);
       }
       gulls.instanceMatrix.needsUpdate = true;
@@ -491,7 +368,7 @@ export function createScenery(
       lights.forEach((l, i) => (l.rotation.y = now * 0.7 + i));
       glitter.forEach((m, i) => {
         /* Only where there is water to shine on. */
-        const wet = x + m.position.x > E + 45 ? 1 : 0;
+        const wet = x + m.position.x - bend(z + m.position.z) > E + 45 ? 1 : 0;
         (m.material as THREE.MeshBasicMaterial).opacity = wet * (0.1 + 0.42 * Math.max(0, Math.sin(now * (1.3 + (i % 7) * 0.23) + i * 2.1)));
       });
     },

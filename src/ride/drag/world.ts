@@ -15,7 +15,7 @@ import { createShoreMat } from "./shore";
 import { createRockFoam, SEA_ROCK } from "./rockFoam";
 import { createSplash } from "./splash";
 import { createWaves } from "./waves";
-import { DISTANCES, HALF_WIDTH, ROAD_END, SAND, START, STRIP_LENGTH } from "./layout";
+import { bend, DISTANCES, HALF_WIDTH, heading, lifted, rise, ROAD_END, SAND, START, STRIP_LENGTH } from "./layout";
 
 type Three = typeof import("three");
 const BEHIND = 160;
@@ -69,9 +69,9 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     }
   };
   /** A ribbon along the whole road: `rows` are [x, y] from one side to the other. */
-  const ribbon = (rows: [number, number][], mat: THREE.Material, perM: number, wobble = 0, steep = false) => {
+  const ribbon = (rows: [number, number][], mat: THREE.Material, perM: number, wobble = 0, high = false) => {
     /* In short pieces: one piece miles long is drawn inches out of place, and sand shows through the wet sand on it. */
-    const steps = Math.round(long / 24);
+    const steps = high ? (long + 1700) / 5 : Math.round(long / 24);
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
@@ -81,8 +81,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       rows.forEach(([x, y], r) => {
         /* Only sand above the wash wobbles, so none pokes up through the waves. */
         const w = wobble && r > 0 && r < rows.length - 1 && y > -1.5 ? Math.sin(z * 0.013 + r * 1.9) * 0.55 + Math.sin(z * 0.041 + r) * 0.3 : 0;
-        pos.push(x + w * wobble * 2.2, y * (1 + w * wobble * 0.32), z);
-        uv.push((steep ? x - y : x) * perM, z * perM);
+        pos.push(x + w * wobble * 2.2 + bend(z), high ? lifted(y, z) : y * (1 + w * wobble * 0.32), z);
+        uv.push(x * perM, z * perM);
         if (k && r) {
           const a = k * rows.length + r;
           idx.push(a - 1, a, a - rows.length - 1, a, a - rows.length, a - rows.length - 1);
@@ -100,6 +100,13 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     return mesh;
   };
   const E = HALF_WIDTH + SAND;
+  /** Moves a shape that was made straight and level, point by point, onto the real road. */
+  const along3 = (geo: THREE.BufferGeometry) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + bend(p.getZ(i)), lifted(p.getY(i), p.getZ(i)), p.getZ(i));
+    geo.computeVertexNormals();
+    return own(geo);
+  };
   const sand = paint(256, 256, grains("#cdb588", ["rgba(120,96,58,.25)", "rgba(244,228,188,.4)", "rgba(96,78,50,.2)"]));
   const sandMat = lambert(0xffffff, { map: sand, side: T.DoubleSide });
   const BEACH: [number, number][] = [[E, -0.06], [E + 6, -0.5], [E + 14, -1.7], [E + 24, -2.7], [E + 48, -3.7]];
@@ -124,7 +131,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const bedMat = lambert(0x76857f, { map: sand });
   shore.add(ribbon(Array.from([48, 58, 72, 90, 115, 150, 200, 270, 360, 500, 700, 1000, 1500, 2400, 3600], (o): [number, number] => [E + o, o > 48 ? -3.7 - (o - 48) * 0.11 : -3.7]), bedMat, 0.11));
   /* Sand on both sides, from under the pavement out to the first plants. */
-  for (const side of [-1, 1]) ribbon((side < 0 ? [[-E - 0.4, -0.04], [-HALF_WIDTH + 0.2, -0.015]] : [[HALF_WIDTH - 0.2, -0.015], [E + 0.4, -0.04]]) as [number, number][], sandMat, 0.11);
+  for (const side of [-1, 1]) ribbon((side < 0 ? [[-E - 0.4, -0.04], [-HALF_WIDTH + 0.2, -0.015]] : [[HALF_WIDTH - 0.2, -0.015], [E + 0.4, -0.04]]) as [number, number][], sandMat, 0.11, 0, true);
   const cliff = paint(256, 256, (g) => {
     grains("#978772", ["rgba(70,60,50,.34)", "rgba(206,194,170,.34)", "rgba(92,104,62,.3)"], 1500)(g);
     for (let y = 0; y < 256; y += 12 + rand() * 16) {
@@ -157,16 +164,16 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       const k = rand();
       const s = { x: E + 38 + rand() * 62, z: z + (rand() - 0.5) * 60, r: 3 + k * 5, h: 5 + k * 13 };
       stacks.push(s);
-      blockers.push({ x: OUT + s.x, z: s.z, r: s.r * 1.08, h: -DROP - 5 + s.h, kind: "prop", what: "rock" });
+      blockers.push({ x: OUT + s.x + bend(s.z), z: s.z, r: s.r * 1.08, h: -DROP - 5 + s.h, kind: "prop", what: "rock" });
       const m = new T.Mesh(stackGeo[stacks.length % 3], stackMat);
       m.name = SEA_ROCK;
       m.scale.set(s.r, s.h, s.r * (0.8 + rand() * 0.6));
       m.rotation.y = rand() * 6;
-      m.position.set(s.x, -5, s.z);
+      m.position.set(s.x + bend(s.z), -5, s.z);
       shore.add(m);
       const cap = new T.Mesh(stackGeo[(stacks.length + 1) % 3], capMat);
       cap.scale.set(s.r * 0.62, 1.1, s.r * 0.56);
-      cap.position.set(s.x, s.h - 5.55, s.z);
+      cap.position.set(s.x + bend(s.z), s.h - 5.55, s.z);
       shore.add(cap);
       for (let i = small ? 1 : 3; i > 0; i--) {
         const [a, r] = [rand() * 6.28, 0.6 + rand() * 1.5];
@@ -176,10 +183,10 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
         const low = new T.Mesh(stackGeo[i % 3], stackMat);
         low.name = SEA_ROCK;
         low.scale.set(r, lh, r * 1.2);
-        low.position.set(lx, -5, lz);
+        low.position.set(lx + bend(lz), -5, lz);
         shore.add(low);
         const ltop = -DROP - 5 + lh;
-        if (ltop > SEA - 0.1) blockers.push({ x: OUT + lx, z: lz, r: r * 0.95, h: ltop, kind: "prop", what: "rock" });
+        if (ltop > SEA - 0.1) blockers.push({ x: OUT + lx + bend(lz), z: lz, r: r * 0.95, h: ltop, kind: "prop", what: "rock" });
       }
     }
   /* Headlands: the cliff pushes out to sea every few hundred metres, so its height shows from the road. */
@@ -199,17 +206,15 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const headMat = own(landscape(T, solid(T, !small, { color: 0x67703f }), { dry: 0xa9925a, soil: 0x8a5f40, rock: 0x9b8468, dryness: 0.5, bare: 0.34, bump: 1.3 }));
   const heads: { x: number; y: number; z: number; reach: number; wide: number }[] = [];
   for (let z = -150; z > -STRIP_LENGTH - 700; z -= 330 + rand() * 260) {
-    const m = new T.Mesh(headGeo, headMat);
     /* Slim headlands: they stay back from the waterline, so the whole beach can be ridden along. */
     const [reach, wide] = [10 + rand() * 8, 24 + rand() * 26];
     /* Keep clear of the beach trail at every tile. */
     let clash = false;
     for (let k = 0; k * TILE < STRIP_LENGTH + 900; k++) if (z - wide * 1.3 < -(k * TILE + 20) && z + wide * 1.3 > -(k * TILE + 240)) clash = true;
     if (clash) continue;
-    m.scale.set(reach, DROP + 5, wide);
-    m.position.set(E + 9, -1.4 - rand() * 1.6, z);
-    root.add(m);
-    heads.push({ x: E + 9, y: m.position.y, z, reach, wide });
+    const y = -1.4 - rand() * 1.6;
+    root.add(new T.Mesh(along3(headGeo.clone().scale(reach, DROP + 5, wide).translate(E + 9, y, z)), headMat));
+    heads.push({ x: E + 9, y, z, reach, wide });
   }
   const waves = createWaves(T, shore, { shore: E + 20, waterline: SHORE_X - E - 20, small, sea: ocean.uniforms });
   ocean.uniforms.seaWide.value = waves.wide;
@@ -244,9 +249,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const paved = ROAD_END + BEHIND;
   const middle = BEHIND - paved / 2;
   road.repeat.set(1, paved / 16);
-  const strip = new T.Mesh(own(new T.PlaneGeometry(HALF_WIDTH * 2, paved)), own(solid(T, !small, { map: road, roughness: 0.8 })));
-  strip.rotation.x = -Math.PI / 2;
-  strip.position.set(0, 0, middle);
+  const strip = new T.Mesh(along3(new T.PlaneGeometry(HALF_WIDTH * 2, paved, 1, paved / 5).rotateX(-Math.PI / 2).translate(0, 0, middle)), own(solid(T, !small, { map: road, roughness: 0.8 })));
+  strip.name = "strip";
   root.add(strip);
   (strip.material as THREE.Material).userData.wet = 1;
   (sandMat as THREE.Material).userData.wet = 0.2;
@@ -258,11 +262,22 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     m4.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(0, yaw, 0)), new T.Vector3(sx, sy, sz)).clone();
   const scatter = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[], to: THREE.Object3D = root) => {
     const mesh = own(new T.InstancedMesh(geo, mat, list.length));
-    list.forEach((m, i) => mesh.setMatrixAt(i, m));
+    /* On the beach things only follow the curve; up top they follow the hills too. */
+    const spot = new T.Matrix4();
+    list.forEach((m, i) => {
+      spot.copy(m);
+      const [y, z] = [m.elements[13], m.elements[14]];
+      spot.elements[12] += bend(z);
+      if (to === root) spot.elements[13] = lifted(y, z);
+      mesh.setMatrixAt(i, spot);
+    });
     mesh.frustumCulled = false;
     to.add(mesh);
   };
   const metal = lambert(0x3a414b);
+  /* Reflectors along the edge lines and down the middle, like the real highway. */
+  for (const [x, color] of [[-9.72, 0xf2f5f7], [9.72, 0xf2f5f7], [0.02, 0xf0c03a]] as const)
+    scatter(own(new T.BoxGeometry(0.11, 0.035, 0.1)), lambert(color, { emissive: color, emissiveIntensity: 0.25 }), Array.from({ length: Math.floor(ROAD_END / 24) }, (_, i) => at(x, 0.018, -6 - i * 24)));
   /* Driftwood and rocks on the beach. */
   const put = (n: number, geo: THREE.BufferGeometry, mat: THREE.Material, place: () => THREE.Matrix4, to?: THREE.Object3D) => scatter(own(geo), mat, Array.from({ length: n }, place), to);
   const along = () => BEHIND - rand() * long;
@@ -273,7 +288,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     const len = 2 + rand() * 4;
     const z = along();
     /* Low enough to roll over, so it is a hump along its whole length. */
-    blockers.push({ x: OUT + E + out, z, r: len / 2, h: -DROP + beach(E + out) + 0.42, kind: "prop", what: "log", ax: Math.sin(turn), az: Math.cos(turn), long: len / 2 + 0.5, wide: 0.55 });
+    blockers.push({ x: OUT + E + out + bend(z), z, r: len / 2, h: -DROP + beach(E + out) + 0.42, kind: "prop", what: "log", ax: Math.sin(turn), az: Math.cos(turn), long: len / 2 + 0.5, wide: 0.55 });
     return at(E + out, beach(E + out) + 0.12, z, turn, 1, 1, len);
   }, shore);
   put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => {
@@ -284,7 +299,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     const z = along();
     const top = -DROP + beach(E + out) + 0.05 + sy;
     /* Only rocks that show above the water or sand can be hit. */
-    if (top > SEA + 0.05) blockers.push({ x: OUT + E + out, z, r: Math.max(0.5, sx * 0.85), h: top, kind: "prop", what: "rock" });
+    if (top > SEA + 0.05) blockers.push({ x: OUT + E + out + bend(z), z, r: Math.max(0.5, sx * 0.85), h: top, kind: "prop", what: "rock" });
     return at(E + out, beach(E + out) + 0.05, z, turn, sx, sy);
   }, shore);
   /* Dune plants under the cliff and a line of kelp left by the last tide. */
@@ -299,7 +314,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     }
     return { out, z, turn: rand() * 6, a: 0.4 + rand() * 0.8, b: 0.35 + rand() * 0.4 };
   });
-  for (const d of duneSpots) brushes.push({ x: OUT + E + d.out, z: d.z, r: 0.8 + d.a * 0.8 });
+  for (const d of duneSpots) brushes.push({ x: OUT + E + d.out + bend(d.z), z: d.z, r: 0.8 + d.a * 0.8 });
   scatter(land.brush[1], land.kit.leaves, duneSpots.map((d) => at(E + d.out, beach(E + d.out) - 0.1, d.z, d.turn, d.a, d.b)), shore);
   put(Math.round(700 * some), new T.IcosahedronGeometry(0.5, 0).scale(1, 0.16, 0.5), lambert(0x4a4024, { flatShading: true }), () => onSand(16.5 + rand() * 1.6, 0.05, rand() * 6, 0.4 + rand() * 1.4), shore);
   /* Brush, rocks and wind-bent cypress on top of each headland. */
@@ -337,20 +352,22 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const checkMat = lambert(0xffffff, { map: checks });
   const arch = (z: number, text: string, bg: string, fg = "#ffffff") => {
     const face = own(new T.MeshBasicMaterial({ map: sign(text, bg, fg) }));
+    const gate = new T.Group();
+    gate.position.set(bend(z), rise(z), z);
+    gate.rotation.y = -heading(z);
+    root.add(gate);
     const b = new T.Mesh(faceGeo, [metal, metal, metal, metal, face, face]);
-    b.position.set(0, 6.6, z);
-    root.add(b);
+    b.position.set(0, 6.6, 0);
+    gate.add(b);
     for (const x of [-1, 1]) {
       const l = new T.Mesh(legGeo, metal);
-      l.position.set(x * (HALF_WIDTH + 0.8), 3.7, z);
-      root.add(l);
+      l.position.set(x * (HALF_WIDTH + 0.8), 3.7, 0);
+      gate.add(l);
     }
     checkMat.polygonOffset = true;
     checkMat.polygonOffsetFactor = -1;
     checkMat.polygonOffsetUnits = -4;
-    const line = new T.Mesh(lineGeo, checkMat);
-    line.rotation.x = -Math.PI / 2;
-    line.position.set(0, 0.012, z);
+    const line = new T.Mesh(along3(lineGeo.clone().rotateX(-Math.PI / 2).translate(0, 0.012, z)), checkMat);
     root.add(line);
   };
   arch(-1.4, "AMP WORKSHOP", "#0b1017");
@@ -360,8 +377,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
 
   /* The end: a slide has taken the road. Cones across it, slabs broken loose, and the hill lying on the rest. */
   {
-    const dirt = new T.Mesh(own(new T.PlaneGeometry(HALF_WIDTH * 2 + 1, 700).rotateX(-Math.PI / 2)), lambert(0x7a6246, { map: sand }));
-    dirt.position.set(0, -0.1, -ROAD_END - 349);
+    const dirt = new T.Mesh(along3(new T.PlaneGeometry(HALF_WIDTH * 2 + 1, 700, 1, 140).rotateX(-Math.PI / 2).translate(0, -0.1, -ROAD_END - 349)), lambert(0x7a6246, { map: sand }));
     root.add(dirt);
     const slab = own(solid(T, !small, { color: 0x6d7074, roughness: 0.9 }));
     const slabs: THREE.Matrix4[] = [];
@@ -373,7 +389,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     scatter(own(new T.BoxGeometry(1, 1, 1)), slab, slabs);
     const slide = new T.Mesh(headGeo, headMat);
     slide.scale.set(21, 13, 24);
-    slide.position.set(-5, 1.2, -ROAD_END - 36);
+    slide.position.set(-5 + bend(-ROAD_END - 36), 1.2 + rise(-ROAD_END - 36), -ROAD_END - 36);
     root.add(slide);
     scatter(own(new T.DodecahedronGeometry(1, 0)), stackMat, Array.from({ length: small ? 24 : 60 }, () => {
       const out = 9 + rand() * 14;
@@ -427,7 +443,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
         const X = new T.Vector3(-sa, 0, ca).normalize();
         const Y = new T.Vector3().crossVectors(Z, X).normalize();
         const g = new T.Group();
-        g.position.set(x, sandAt(x) + 2.75 * k, z).addScaledVector(new T.Vector3(ca, 0, sa), 0.4);
+        g.position.set(x + bend(z), sandAt(x) + 2.75 * k, z).addScaledVector(new T.Vector3(ca, 0, sa), 0.4);
         g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z));
         g.scale.setScalar(k);
         g.add(new T.Mesh(mouthGeo, mouthMat));
@@ -471,7 +487,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       const p = spot(k, s, side);
       if (p.x < E - 0.1) return;
       cover.push(at(p.x, p.y - 0.12, p.z, rand() * 6, size, size * tall));
-      brushes.push({ x: p.x, z: p.z, r: size * 0.9 });
+      brushes.push({ x: p.x + bend(p.z), z: p.z, r: size * 0.9 });
     };
     for (let k = 0; k * TILE < ROAD_END + 480; k++) {
       /* A curtain across the mouth, thick enough to hide the dirt and soft enough to ride through. */
@@ -495,7 +511,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       const center = new T.Vector3(x - 0.08, y + 1.3, z);
       boards.push(new T.Matrix4().compose(center, lean, new T.Vector3(1.5, 0.62, 0.05)));
       faces.push(new T.Matrix4().compose(center.clone().add(new T.Vector3(0, 0, 0.03).applyQuaternion(lean)), lean, new T.Vector3(1.5, 0.62, 1)));
-      blockers.push({ x, z: z - 0.08, r: 0.12, h: y + 1.6, kind: "prop" });
+      blockers.push({ x: x + bend(z), z: z - 0.08, r: 0.12, h: lifted(y, z) + 1.6, kind: "prop" });
       for (const [dx, dz, size] of [[0.7, 0.3, 0.6], [-0.35, 0.5, 0.34], [0.9, -0.7, 0.8]]) cover.push(at(x + dx, cliffHeight(Math.max(0, 0.5 + dx), z + dz) - 0.1, z + dz, rand() * 6, size, size * 0.85));
     }
     /* Three gray planks with the paint mostly gone. */
@@ -546,7 +562,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     scatter(land.brush[1], land.kit.leaves, cover);
   }
 
-  blockers.push(...createOverlooks(T, root, own, rand));
+  blockers.push(...createOverlooks(T, root, own, land.brush[1], land.kit.leaves));
 
   const scenery = createScenery(T, root, { small, rand, along, dropTo: -DROP, kit: land.kit });
   own(createRockFoam(T, root, { level: SEA, shore: OUT + E + 20, small, sea: ocean.uniforms }));
@@ -627,8 +643,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   land.step(START.z);
 
   const bounds = { minX: -HALF_WIDTH, maxX: HALF_WIDTH, minZ: -STRIP_LENGTH, maxZ: BEHIND };
-  /** The ground anywhere: the road, the hill, the cliff and its headlands, then the beach. The sea holds things up. */
-  const groundAt = (x: number, z: number): number => {
+  /** The ground anywhere, on the straight and level plan: the road, the hill, the cliff and its headlands, then the beach. The sea holds things up. */
+  const planAt = (x: number, z: number): number => {
     if (onOverlook(x, z)) return 0;
     let y = land.heightAt(x, z);
     if (x >= OUT + E) {
@@ -647,7 +663,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     }
     return y;
   };
-  const legs = [-1.4, ...DISTANCES.map((d) => -d.meters), -STRIP_LENGTH + 700].flatMap((z) => [-1, 1].map((side) => ({ x: side * (HALF_WIDTH + 0.8), z, r: 0.3, kind: "prop" as const })));
+  const groundAt = (x: number, z: number): number => lifted(planAt(x - bend(z), z), z);
+  const legs = [-1.4, ...DISTANCES.map((d) => -d.meters), -STRIP_LENGTH + 700].flatMap((z) => [-1, 1].map((side) => ({ x: side * (HALF_WIDTH + 0.8) + bend(z), z, r: 0.3, kind: "prop" as const })));
   const box = { x1: bounds.minX, z1: bounds.minZ, x2: bounds.maxX, z2: bounds.maxZ };
   return {
     far: SEA_REACH + 400,
@@ -663,7 +680,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       sky.position.set(x, 0, z);
       /* The ranges ahead start twice as far off and creep closer all the way down the road. */
       ranges.root.scale.z = 1.9 - 0.9 * Math.min(1, Math.max(0, -z / ROAD_END)) ** 0.6;
-      land.step(z, eye ? eye.x : x);
+      land.step(z, (eye ? eye.x : x) - bend(z));
       waves.step(z, now);
       splash.step(now);
       ocean.step(x, z, now, OUT + E + 20, waves.span(z));
@@ -675,10 +692,10 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     setUnderwater: (on: boolean) => setWet(on),
     roar: waves.roar,
     collides: () => false,
-    inWater: (x, z) => x > E && groundAt(x, z) <= SEA,
+    inWater: (x, z) => x - bend(z) > E && groundAt(x, z) <= SEA,
     outOfBounds: () => false,
     heightAt: groundAt,
-    surfaceAt: (x, z) => (Math.abs(x) <= HALF_WIDTH || onOverlook(x, z) ? "road" : "dirt"),
+    surfaceAt: (x, z) => (Math.abs(x - bend(z)) <= HALF_WIDTH || onOverlook(x - bend(z), z) ? "road" : "dirt"),
     sampleMinimap: () => ({ roads: [], bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
     obstaclesNear: (x, z, r) => {
       const out: Obstacle[] = [];

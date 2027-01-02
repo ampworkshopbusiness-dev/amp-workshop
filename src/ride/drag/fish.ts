@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { bend } from "./layout";
 
 type Three = typeof import("three");
 
@@ -252,8 +253,8 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
       let i = 0;
       for (const f of list) {
         const a0 = f.ph + now * f.sp;
-        const cx = f.sx + Math.cos(a0) * f.r;
         const cz = f.sz + Math.sin(a0) * f.r * 0.72;
+        const cx = f.sx + Math.cos(a0) * f.r + bend(f.sz);
         const vx = -Math.sin(a0) * f.r * f.sp;
         const vz = Math.cos(a0) * f.r * 0.72 * f.sp;
         const speed = Math.hypot(vx, vz) || 1;
@@ -296,7 +297,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
       dolfs.forEach((d, k) => {
         const rel = ((((now * d.speed + d.off) % 1000) + 1000) % 1000) - 500;
         const z = camZ + rel;
-        const x = d.lane + Math.sin(now * 0.4 + k) * 1.5;
+        const x = d.lane + bend(z) + Math.sin(now * 0.4 + k) * 1.5;
         const jp = (((now + d.off * 0.13) % d.cycle) + d.cycle) % d.cycle / d.cycle;
         if (jp < 0.34) {
           const t = jp / 0.34;
@@ -319,7 +320,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
         const v = vents[b % VENTS];
         const k = Math.floor(b / VENTS);
         const t = ((((now * v.sp + v.ph + k * 0.29) % 1) + 1) % 1);
-        const x = v.x + Math.sin(now * 0.8 + b * 1.7) * 0.14;
+        const x = v.x + bend(v.z) + Math.sin(now * 0.8 + b * 1.7) * 0.14;
         const z = v.z + Math.cos(now * 0.6 + b * 0.9) * 0.14;
         put(bubbleMesh, b, x, o.sea - v.d + t * (v.d - 0.12), z, 0, 0, 0, (0.05 + (b % 5) * 0.016) * (0.75 + 0.45 * t));
       }
@@ -353,7 +354,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
           const u = (t - 0.64) / 0.36;
           y = o.sea - 5.3 - 1.1 * Math.sin(u * Math.PI);
         }
-        w.g.position.set(w.lane + Math.sin(now * 0.07 + w.phase) * 6, y, z);
+        w.g.position.set(w.lane + bend(z) + Math.sin(now * 0.07 + w.phase) * 6, y, z);
         w.g.rotation.set(pitch, w.dir > 0 ? 0 : Math.PI, 0);
         w.g.scale.setScalar(w.size);
         w.spout.visible = spout > 0.02;

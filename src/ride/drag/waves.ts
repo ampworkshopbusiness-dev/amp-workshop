@@ -42,10 +42,10 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
     vertexShader: `uniform float uAt; varying vec3 vAt; varying vec2 vSea; ${SWELL_GLSL}
       void main(){
         vSea = vec2(position.x, position.z + uAt);
-        vec4 w = modelMatrix * vec4(position.x, seaUp(vSea), position.z, 1.0); vAt = w.xyz;
+        vec4 w = modelMatrix * vec4(position.x + seaBend(vSea.y), seaUp(vSea), position.z, 1.0); vAt = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: `uniform float uLine; varying vec3 vAt; varying vec2 vSea; ${SWELL_GLSL} ${FOAM_GLSL} ${SEA_GLSL}
+    fragmentShader: `uniform float uLine, uAt; varying vec3 vAt; varying vec2 vSea; ${SWELL_GLSL} ${FOAM_GLSL} ${SEA_GLSL}
       void main(){
         vec3 w = swell(vSea);
         float h = seaUp(vSea);
@@ -63,6 +63,8 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
         much = max(much, 0.8 * smoothstep(0.6, 0.78, wind.r) * smoothstep(0.7, 0.95, w.y) * smoothstep(-0.35, 0.0, w.x) * exp(-max(0.0, w.x) * 1.6));
         /* And a line of it where the water meets the sand. */
         much = max(much, 0.95 * (1.0 - smoothstep(0.02, 0.13, deep)));
+        /* The sheet ends a little way behind the bike, so its foam thins out before that. */
+        much *= 1.0 - smoothstep(95.0, 160.0, vSea.y - uAt);
         float web = foamWeb(vSea);
         float foam = foamAt(web, much);
         if (!gl_FrontFacing) {
@@ -77,6 +79,12 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
           /* The sand shows through, turning green as the water gets deeper. */
           c = mix(c, seaShoal * 1.15, 0.5 * exp(-deep * 0.55));
           c = mix(c, vec3(0.3, 0.235, 0.14) * day, 0.9 * exp(-deep * 3.2));
+          /* Sunlight bent by the ripples, a bright net moving over the sand. */
+          float net = texture2D(seaFoam, vSea * 0.071 + seaClock * vec2(0.021, 0.013)).g * texture2D(seaFoam, vSea.yx * 0.083 - seaClock * vec2(0.017, 0.019)).g;
+          c += vec3(0.75, 0.95, 0.8) * smoothstep(0.12, 0.5, net) * 0.34 * exp(-deep * 0.5) * smoothstep(0.05, 0.3, deep) * seaDay * seaLight;
+          /* After dark the water itself lights up as a wave stands and breaks. */
+          float stir = (1.0 - seaDay) * (1.0 - smoothstep(70.0, 190.0, out0)) * w.y;
+          c += vec3(0.01, 0.3, 0.46) * stir * (thin * 0.8 + smoothstep(-1.4, -0.3, w.x) * (1.0 - smoothstep(-0.3, 0.9, w.x)) * 0.5);
           float lit = 0.78 + 0.3 * max(0.0, dot(N, seaDir));
           gl_FragColor = vec4(mix(c, foamColor(web, much, seaDay) * lit, foam * 0.95), 1.0);
         }

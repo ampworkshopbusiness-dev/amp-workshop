@@ -2,7 +2,7 @@ import { START_SECS, STARTS, kickOf, rollStart, type Start } from "../burnout";
 import { MPH_TO_MPS, pullOf, type RideSpec } from "../rideModel";
 
 /**
- * The drag strip: two lanes, dead straight along -z, and a computer bike to race. No three.js
+ * The drag strip: two lanes along -z, swinging and rolling gently with the coast, and a computer bike to race. No three.js
  * here, so scripts/ride/check_physics.ts can run it in Node.
  */
 export const LANE_X = 1.8;
@@ -14,6 +14,23 @@ export const STRIP_LENGTH = 6000;
 /** Where the pavement has fallen away, behind a row of cones. Nobody rides past it. */
 export const ROAD_END = STRIP_LENGTH - 260;
 export const START = { x: LANE_X, z: 0, yaw: 0 };
+
+/**
+ * The shape of the coast. Everything is laid out along a straight, flat road and then moved by these: `bend` is how
+ * far the road has swung toward the sea, `rise` how high it has climbed. Both repeat with the land (1200 m), and both
+ * are level and straight at the line. `heading` is the way the road points, as a ride yaw.
+ */
+const K = (2 * Math.PI) / 1200;
+export const bend = (z: number): number => 11 * (1 - Math.cos(-z * K)) + 6 * (Math.sin(-z * K) - 0.5 * Math.sin(-2 * z * K));
+export const heading = (z: number): number => Math.atan(K * (11 * Math.sin(-z * K) + 6 * (Math.cos(-z * K) - Math.cos(-2 * z * K))));
+export const rise = (z: number): number => 6 * (1 - Math.cos(-z * K)) + 4 * (1 - Math.cos(-2 * z * K)) + 2.5 * (1 - Math.cos(-3 * z * K)) + 3 * (Math.sin(-z * K) - 0.5 * Math.sin(-2 * z * K));
+/** Climb per metre along the road at `z`, riding away from the line. */
+export const climbAt = (z: number): number => (rise(z - 1) - rise(z + 1)) / 2;
+/** The beach and the sea stay level: the cliff takes up the climb between them and the road. */
+export const lifted = (y: number, z: number): number => y + rise(z) * Math.min(1, Math.max(0, 1 + y / 24));
+/** The same swing for the sea's shaders. */
+export const BEND_GLSL = /* glsl */ `
+float seaBend(float z){ float k = z * ${(-K).toFixed(10)}; return 11.0 * (1.0 - cos(k)) + 6.0 * (sin(k) - 0.5 * sin(2.0 * k)); }`;
 
 export const DISTANCES = [
   { id: "eighth", meters: 201.17 },
