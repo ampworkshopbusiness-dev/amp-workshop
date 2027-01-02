@@ -603,6 +603,7 @@ export function createTreeKit(T: Three): TreeKit {
   evenLight(leaves);
   keepFull(leaves);
   sway(leaves);
+  for (const m of [bark, leaves]) m.userData.cost = "trees";
   const parts: TreeKit["parts"] = {
     oak: broadleaf(T, 5, { trunk: 3.4, crown: [0, 6.5, 0], radius: [3.6, 2.8, 3.6], cards: 160, size: 1.15, cell: 0 }),
     elm: broadleaf(T, 12, { trunk: 4.2, crown: [0, 7.8, 0], radius: [2.4, 3.8, 2.4], cards: 150, size: 1.05, cell: 1 }),
@@ -631,6 +632,7 @@ export function createTreeKit(T: Three): TreeKit {
     parts,
     pictures(trees) {
       const { mat, cards, tex } = drawPictures(T, clean, trees);
+      mat.userData.cost = "trees";
       extra.push(mat, tex, ...(Object.values(cards) as THREE.BufferGeometry[]));
       return { mat, cards };
     },

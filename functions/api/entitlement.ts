@@ -16,6 +16,7 @@ import {
   type Env,
   validSession,
 } from "../lib";
+import { giftedUntil } from "../gifts";
 import { getSubscription, subscriptionPlan } from "../stripe";
 
 /**
@@ -134,8 +135,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     );
   }
 
+  const gift = await giftedUntil(env, guser?.email);
+  const gifted = () =>
+    json({ active: true, status: "gift", email: guser?.email, plan: "gift", expiresAt: gift.end }, 200, { "cache-control": "no-store" });
   const member = await readMember(request, env);
   if (!member) {
+    if (gift.end) return gifted();
     return json({ active: false }, 200, { "cache-control": "no-store" });
   }
 
@@ -158,6 +163,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       plan = subscriptionPlan(env, live.data);
     }
   }
+
+  if (!active && gift.end) return gifted();
 
   const headers: Record<string, string> = { "cache-control": "no-store" };
   if (active && membershipConfigured(env)) {

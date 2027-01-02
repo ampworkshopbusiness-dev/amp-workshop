@@ -10,6 +10,7 @@
  * tufts, benches, bins, planters) streams per 64 m block around the player with a fast-ride
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
+import { CELL, HILLS_FROM, HILLS_TO, cliffAt, corner, hillTrees, paths } from "./city/hills";
 import { createSkyline } from "./city/skyline";
 import { further, sendDrawn } from "./detail";
 import type { TimeOfDay } from "../config/rooms";
@@ -22,10 +23,8 @@ import { PROP_KINDS, benchesNear, mendProps, propHit, propsOf, type StreetProp }
 import {
   BLOCKS,
   CHUNK_SIZE,
-  CITY_BOUND,
   CITY_LINES,
   DIRT_LOTS,
-  FENCE,
   GRID_MIN,
   GRID_N,
   HALL_SPOT,
@@ -110,7 +109,6 @@ export {
   CITY_BOUND,
   CITY_LINES,
   DIRT_LOTS,
-  FENCE,
   RAMPS,
   SPAWN,
   type SurfaceKind,
@@ -154,6 +152,15 @@ export function createFreeWorld(
   scene.add(worldRoot);
   const staticRoot = new T.Group();
   worldRoot.add(staticRoot);
+  /* Thousands of things that stand still: working out where each one is took time in every picture, for nothing.
+     The turning signs are kept up to date, and now and then everything is, in case something was moved. */
+  let [stood, kept] = [0, -1];
+  staticRoot.updateMatrixWorld = (force) => {
+    if (force || kept !== staticRoot.children.length || ++stood > 240) {
+      [stood, kept] = [0, staticRoot.children.length];
+      T.Group.prototype.updateMatrixWorld.call(staticRoot, force);
+    } else for (const m of holos) m.updateMatrixWorld(true);
+  };
   const ownedWorld: { dispose(): void }[] = [];
 
   /* Distance: fog reaches further than before, and setDaylight keeps it that way. */
@@ -317,7 +324,6 @@ export function createFreeWorld(
   const tuftMat = tone(lambert(0x2f5a3a, { side: T.DoubleSide }), 0x7d9450, 0x2b4027);
   const asphaltMat = tone(lambert(0x1e232a, { map: surfaces.asphalt }), 0x77787a, 0x363c45);
   asphaltMat.userData.wet = 1;
-  const fencePanelMat = lambert(0x707c8a, { transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false });
   const clutterMat = tone(lambert(0xffffff, { vertexColors: true }), 0xffffff, 0x777f8a);
   const PARK_COLORS = CAR_PAINT.map((c) => new T.Color(c));
 
@@ -859,9 +865,11 @@ export function createFreeWorld(
     ].map((c) => ({ ...c, hole: { x0: down(c.x0), x1: down(c.x1 - 1e-3) + cell, z0: down(c.z0), z1: down(c.z1 - 1e-3) + cell } }));
     const idx = tg.index ? Array.from(tg.index.array) : [];
     const kept: number[] = [];
+    /* The hills have a finer sheet of their own. */
     for (let i = 0; i < idx.length; i += 3) {
       const mx = (pos.getX(idx[i]) + pos.getX(idx[i + 1]) + pos.getX(idx[i + 2])) / 3;
       const mz = (pos.getZ(idx[i]) + pos.getZ(idx[i + 1]) + pos.getZ(idx[i + 2])) / 3;
+      if (Math.max(Math.abs(mx), Math.abs(mz)) > HILLS_FROM) continue;
       if (cuts.some(({ hole }) => mx > hole.x0 && mx < hole.x1 && mz > hole.z0 && mz < hole.z1)) continue;
       kept.push(idx[i], idx[i + 1], idx[i + 2]);
     }
@@ -895,72 +903,81 @@ export function createFreeWorld(
     pushMark(shadeMarks, x, y + 0.06, z, r, 1, r);
   };
 
-  /* ---------------------------------------------------------------- perimeter fence + backdrop city */
+  /* ---------------------------------------------------------------- the hills and cliffs round the city */
   {
-    const h = 6.9;
-    const yMid = 2.85;
-    /* Mesh panels: one long thin semi-transparent box per side. */
-    batchBox(fencePanelMat, FENCE * 2, h, 0.08, 0, yMid, FENCE);
-    batchBox(fencePanelMat, FENCE * 2, h, 0.08, 0, yMid, -FENCE);
-    batchBox(fencePanelMat, 0.08, h, FENCE * 2, FENCE, yMid, 0);
-    batchBox(fencePanelMat, 0.08, h, FENCE * 2, -FENCE, yMid, 0);
-    /* Concrete base + posts + rails + top warning stripe. */
-    for (const s of [-1, 1]) {
-      batchBox(barrierMat, FENCE * 2 + 0.5, 0.7, 0.7, 0, 0.05, s * FENCE);
-      batchBox(barrierMat, 0.7, 0.7, FENCE * 2 + 0.5, s * FENCE, 0.05, 0);
-      batchBox(poleMat, FENCE * 2, 0.2, 0.2, 0, 6.35, s * FENCE);
-      batchBox(poleMat, 0.2, 0.2, FENCE * 2, s * FENCE, 6.35, 0);
-      batchBox(poleMat, FENCE * 2, 0.1, 0.1, 0, 2.0, s * FENCE);
-      batchBox(poleMat, 0.1, 0.1, FENCE * 2, s * FENCE, 2.0, 0);
-      batchBox(poleMat, FENCE * 2, 0.1, 0.1, 0, 4.2, s * FENCE);
-      batchBox(poleMat, 0.1, 0.1, FENCE * 2, s * FENCE, 4.2, 0);
-      batchBox(towerCrown, FENCE * 2, 0.14, 0.24, 0, 6.55, s * FENCE);
-      batchBox(towerCrown, 0.24, 0.14, FENCE * 2, s * FENCE, 6.55, 0);
-    }
-    for (let t = -FENCE; t <= FENCE + 0.01; t += 8) {
-      for (const s of [-1, 1]) {
-        batchBox(poleMat, 0.22, 7.6, 0.22, t, 3.0, s * FENCE);
-        batchBox(poleMat, 0.22, 7.6, 0.22, s * FENCE, 3.0, t);
-      }
-    }
-    /* Non-playable backdrop city behind the fence: instanced boxes + trees. */
-    interface BdBld {
-      x: number;
-      z: number;
-      w: number;
-      d: number;
-      h: number;
-      c: number;
-    }
-    const bd: BdBld[] = [];
-    const bdTrees: { x: number; z: number; s: number }[] = [];
-    for (let gx = -988; gx <= 988; gx += 26) {
-      for (let gz = -988; gz <= 988; gz += 26) {
-        const gx0 = gx + 13;
-        const gz0 = gz + 13;
-        const edge = Math.max(Math.abs(gx0), Math.abs(gz0));
-        if (edge < FENCE + 9 || edge > 975) continue;
-        const r1 = hash(seed, gx, gz, 701);
-        if (r1 < 0.7) {
-          const w = 12 + hash(seed, gx, gz, 702) * 13;
-          const d = 12 + hash(seed, gx, gz, 703) * 13;
-          const tall = hash(seed, gx, gz, 704) < 0.24 ? 20 + hash(seed, gx, gz, 705) * 60 : 0;
-          const hh = 7 + hash(seed, gx, gz, 706) * 11 + tall + (edge < FENCE + 70 ? 4 : 0);
-          bd.push({ x: gx0 + (hash(seed, gx, gz, 707) - 0.5) * 6, z: gz0 + (hash(seed, gx, gz, 708) - 0.5) * 6, w, d, h: hh, c: Math.floor(r1 * 170) });
-        } else if (r1 < 0.93) {
-          bdTrees.push({ x: gx0 + (hash(seed, gx, gz, 709) - 0.5) * 10, z: gz0 + (hash(seed, gx, gz, 710) - 0.5) * 10, s: 0.8 + hash(seed, gx, gz, 711) * 0.9 });
+    const green = new T.Color(0x74904a);
+    const dry = new T.Color(0xa59a5c);
+    const rock = new T.Color(0x8b8071);
+    const pale = new T.Color(0xb3a58e);
+    const c = new T.Color();
+    const n = HILLS_TO / CELL;
+    const f = HILLS_FROM / CELL;
+    /* One sheet a side, so the three behind you are not drawn. */
+    for (const [i0, i1, j0, j1] of [[-n, n, -n, -f], [-n, n, f, n], [-n, -f, -f, f], [f, n, -f, f]]) {
+      const [wide, deep] = [i1 - i0 + 1, j1 - j0 + 1];
+      const at = new Float32Array(wide * deep * 3);
+      const ink = new Float32Array(wide * deep * 3);
+      for (let j = 0, k = 0; j < deep; j++)
+        for (let i = 0; i < wide; i++, k += 3) {
+          const [x, z] = [(i0 + i) * CELL, (j0 + j) * CELL];
+          const [y, steep] = [corner(i0 + i, j0 + j), cliffAt(x, z)];
+          at.set([x, y - 0.06, z], k);
+          const grain = hash(seed, i0 + i, j0 + j, 77);
+          c.copy(green).lerp(dry, clamp(y / 16, 0, 1) * 0.7 + grain * 0.2);
+          /* Bands of stone up the cliffs, with grass hanging on at the foot. */
+          if (steep > 0.03) c.lerp(y > 14 && Math.sin(y / 5 + grain * 2) > 0.2 ? pale : rock, clamp(steep * 9, 0, 1));
+          ink.set([c.r, c.g, c.b], k);
         }
-      }
+      const idx: number[] = [];
+      const stone: number[] = [];
+      for (let j = 0; j < deep - 1; j++)
+        for (let i = 0; i < wide - 1; i++) {
+          const a = j * wide + i;
+          (cliffAt((i0 + i + 0.5) * CELL, (j0 + j + 0.5) * CELL) > 0.1 ? stone : idx).push(a, a + wide, a + 1, a + wide, a + wide + 1, a + 1);
+        }
+      const g = trackGeo(new T.BufferGeometry());
+      g.setAttribute("position", new T.BufferAttribute(at, 3));
+      g.setAttribute("color", new T.BufferAttribute(ink, 3));
+      g.setAttribute("uv", new T.BufferAttribute(new Float32Array(wide * deep * 2), 2));
+      g.setIndex(idx);
+      metreUv(g);
+      g.computeVertexNormals();
+      addMesh(staticRoot, g, groundMat);
+      /* The cliffs are bare rock with hard faces, and wear no grass. */
+      g.setIndex(stone);
+      const cliffs = trackGeo(g.toNonIndexed());
+      g.setIndex(idx);
+      cliffs.computeVertexNormals();
+      addMesh(staticRoot, cliffs, clutterMat);
     }
-    for (const b of bd) {
-      const style: FacadeStyle = b.h > 24 ? (b.c % 2 ? "glass" : "concrete") : b.c % 3 ? "brick" : "concrete";
-      const y = terrainHeight(b.x, b.z) - 0.3;
-      batchFacade(style, b.c, b.w, b.h, b.d, b.x, y, b.z);
-      batchBox(corniceMats[b.c % corniceMats.length], b.w + 0.4, 0.4, b.d + 0.4, b.x, y + b.h + 0.2, b.z);
-      if (b.h > 30) glow(NEON[b.c % NEON.length], b.w + 0.6, 0.5, b.d + 0.6, b.x, y + b.h - 2, b.z);
-    }
-    const mixed: TreeKind[] = ["pine", "oak", "poplar", "liveoak", "redwood", "fir", "madrone", "cypress"];
-    for (const t of bdTrees) plantTree(mixed[Math.floor(hash(seed, Math.round(t.x), Math.round(t.z), 712) * mixed.length)], t.x, t.z, t.s * 0.9);
+    /* The paths, a hand above the grass so its triangles never poke through. */
+    const at: number[] = [];
+    const ink: number[] = [];
+    const idx: number[] = [];
+    for (const line of paths())
+      line.forEach(([x, z], i) => {
+        const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const [px, pz] = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
+        const k = at.length / 3;
+        for (const s of [-1.4, 0, 1.4]) {
+          const [qx, qz] = [x + px * s, z + pz * s];
+          at.push(qx, terrainHeight(qx, qz) + (s ? 0.01 : 0.05), qz);
+          const v = 0.9 + hash(seed, i, s * 10, 78) * 0.16;
+          ink.push(0.46 * v, 0.33 * v, 0.2 * v);
+        }
+        if (i) for (const s of [0, 1]) idx.push(k + s - 3, k + s - 2, k + s, k + s - 2, k + s + 1, k + s);
+      });
+    const g = trackGeo(new T.BufferGeometry());
+    g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(ink, 3));
+    g.setAttribute("uv", new T.BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    g.setIndex(idx);
+    metreUv(g);
+    g.computeVertexNormals();
+    addMesh(staticRoot, g, groundMat);
+    const kinds: TreeKind[] = ["oak", "liveoak", "oak", "pine", "redwood", "fir", "madrone", "cypress"];
+    for (const t of hillTrees()) plantTree(kinds[Math.floor(t.pick * kinds.length)], t.x, t.z, t.scale);
   }
 
   /* ---------------------------------------------------------------- signs */
@@ -2586,7 +2603,7 @@ export function createFreeWorld(
       return traffic.counts();
     },
     roadHalf: ROAD_HALF,
-    bounds: { minX: -CITY_BOUND, maxX: CITY_BOUND, minZ: -CITY_BOUND, maxZ: CITY_BOUND },
+    bounds: { minX: -HILLS_TO, maxX: HILLS_TO, minZ: -HILLS_TO, maxZ: HILLS_TO },
     ramps: RAMPS,
     get obstacles(): Obstacle[] {
       return allObstacles();
@@ -2634,6 +2651,7 @@ export function createFreeWorld(
     obstaclesNear,
     trafficNear: (x, z, r) => traffic.near(x, z, r),
     setTrafficDensity: (scale) => traffic.setDensity(scale),
+    bringTraffic: (x, z, n) => traffic.bring(x, z, n),
     setDaylight: (time: TimeOfDay, rain?: boolean) => {
       applyDaylight(time, rain);
     },

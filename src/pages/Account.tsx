@@ -61,6 +61,8 @@ const statusLabel = (status?: string, active?: boolean): string => {
       return copy.account.statusUnpaid;
     case "incomplete":
       return copy.account.statusIncomplete;
+    case "gift":
+      return copy.account.statusGift;
     case "unverified":
       return copy.account.statusUnverified;
     case "none":
@@ -249,8 +251,8 @@ export function Account() {
 
   /* First member view on a browser gets the walk-around, exactly once. */
   useEffect(() => {
-    if (data?.active && !tourSeen() && !showTour) setShowTour(true);
-  }, [data?.active, showTour]);
+    if (data?.active && data.status !== "gift" && !tourSeen() && !showTour) setShowTour(true);
+  }, [data?.active, data?.status, showTour]);
 
   /*
    * After a sign-in (or a purchase on another device), the saved bike and thread are found by
@@ -352,6 +354,8 @@ export function Account() {
   const periodEnd = data?.periodEnd ?? 0;
   const plan = data?.plan ?? "";
   const active = data?.active === true;
+  /* Given by me: nothing is being paid, so there is nothing to cancel. */
+  const gifted = data?.status === "gift";
   const days = active ? daysLeft(periodEnd) : 0;
   const otherPlan: PlanId | null = plan === "monthly" ? "yearly" : plan === "yearly" ? "monthly" : null;
   /* `canChange` says both prices exist on the deployment; it says nothing about this plan. */
@@ -448,7 +452,7 @@ export function Account() {
       )}
 
       {/* ------------------------------------------------------------- a member */}
-      {data && active && <MemberThanks small plan={data.plan} name={data.signedInName ?? ""} />}
+      {data && active && !gifted && <MemberThanks small plan={data.plan} name={data.signedInName ?? ""} />}
       {data && active && (
         <Block kicker={copy.account.statusKicker} title={statusLabel(data.status, data.active)} tone={planTone}>
           <div style={btnRow}>
@@ -468,7 +472,7 @@ export function Account() {
           {periodEnd > 0 ? (
             <p style={bodyText}>
               <span className="muted">
-                {data.cancelAtPeriodEnd ? copy.account.endsOn : copy.account.renewsOn}{" "}
+                {data.cancelAtPeriodEnd || gifted ? copy.account.endsOn : copy.account.renewsOn}{" "}
               </span>
               <strong>{dateLabel(periodEnd)}</strong>
             </p>
@@ -483,7 +487,7 @@ export function Account() {
             </p>
           ) : null}
 
-          {data.email && (
+          {data.email && !gifted && (
             <p style={noteText}>
               <span className="muted">{copy.account.emailLead} </span>
               <Address email={data.email} />
@@ -513,6 +517,7 @@ export function Account() {
            * already on screen under it. Cancel is the only one that asks first, and the ask
            * sits above the buttons so it is read before the confirming tap, not after.
            */}
+          {!gifted && (
           <div style={divider}>
             {confirming && (
               <p style={{ ...bodyText, color: "var(--warn)" }}>{copy.account.cancelAsk}</p>
@@ -544,6 +549,7 @@ export function Account() {
               {data.cancelAtPeriodEnd ? copy.account.resumeNote : copy.account.cancelsBody}
             </p>
           </div>
+          )}
 
           {canSwitch && (
             <div style={divider}>
@@ -655,7 +661,7 @@ export function Account() {
       )}
 
       {/* ------------------------------------------------------- what it buys */}
-      {data && active && (
+      {data && active && !gifted && (
         <Block title={copy.account.welcomeTitle} index={1}>
           <p className="muted" style={bodyText}>{rich(copy.account.welcomeBody)}</p>
           <p style={{ ...bodyText, color: discount > 0 ? "var(--volt)" : "var(--warn)" }}>

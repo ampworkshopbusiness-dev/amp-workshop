@@ -136,6 +136,8 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
     },
     /** How loud the water is beside the bike, 0 to 1: a soft wash that comes and goes. */
     roar: () => 0.2 + 0.14 * Math.sin((now * Math.PI * 2) / WASH),
+    /** Counts up as each wave comes down on the sand. */
+    wave: () => Math.floor(now / WASH),
     step(z: number, t: number) {
       now = t;
       const snap = Math.round(z / gap) * gap;

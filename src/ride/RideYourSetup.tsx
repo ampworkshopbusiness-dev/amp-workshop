@@ -99,10 +99,12 @@ import {
 import { kickOf, launchSpec, startOf as startGrade, spinsAt, STARTS, START_SECS, WARM_MAX, type Start } from "./burnout";
 import type { FreeWorld } from "./freeRoam";
 import { PROP_SPECS } from "./city/street";
-import { CITY_BOUND, JUNKYARD, LANDMARKS as CITY_NAMES, blockIndex, blockPlan, inTunnel, keepCameraInTunnel } from "./city/layout";
+import { HILLS_TO, outBy } from "./city/hills";
+import { JUNKYARD, LANDMARKS as CITY_NAMES, blockIndex, blockPlan, inTunnel, keepCameraInTunnel } from "./city/layout";
 import type { HeardBike } from "./otherBikes";
 import { createRideAudio, type RideAudio, type RideAudioFrame } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
+import { invalidateMember } from "../lib/membership";
 import { copy } from "../data/copy";
 import { flag, say, showIf } from "./hud";
 import { createMinimap, type Blip } from "./minimap";
@@ -124,14 +126,15 @@ import { createRiderFall } from "./riderFall";
 import { BOOST, createExtras } from "./course/extras";
 import { EXTRAS as DIRT_EXTRAS } from "./course/layout";
 import { createBossAura } from "./bossAura";
-import { COUNTDOWN, DEEDS, TIMES, type Setup, type Tape, type TimeOfDay } from "../config/rooms";
+import { COUNTDOWN, DEEDS, TIMES, cleanName, type Gift, type Setup, type Tape, type TimeOfDay } from "../config/rooms";
 import { decodeBuild, encodeBuild } from "../lib/buildShare";
 import { useMyProfile } from "../lib/progress";
 import { racers } from "../data/racers";
+import { createWildlife } from "./wildlife";
 import { REACH, SAT, along, createBenchGlow, createBikeGlow, looksAt, type Seat } from "./benches";
 import { createKickstand, STAND_LEAN } from "./kickstand";
-import { GET_UP, rising, newWalker, stepWalker, type FootEvent, type FootGround, type Walker } from "./walker";
-import { amHost, createTape, fetchTape, hangUp, hearGo, join, keptRoom, linkFor, liveNow, others, setRoom, sharedPlace, takeDeeds, tapeAt, tellDeed, tellDone, tellPlace, tellPose, together, useLive } from "./live";
+import { BOARD, GET_UP, SETTLE, rising, newWalker, stepWalker, type FootEvent, type FootGround, type Walker } from "./walker";
+import { amHost, createTape, fetchTape, hangUp, hearGift, hearGo, join, keptRoom, linkFor, liveNow, others, sendGift, setRoom, sharedPlace, takeDeeds, tapeAt, tellDeed, tellDone, tellPlace, tellPose, together, useLive } from "./live";
 import { createBeacon, createRiders, type Shown } from "./riders";
 import { ChallengeButton, LivePanel, RoomList } from "./LivePanel";
 import { RideMode, RideTool } from "./RideBar";
@@ -174,12 +177,12 @@ import { BOSS_LOOT, BAG, DROPS_MAX, LUCK_MAX, luckyChances, raceChances, type La
 import { LapSelect, readLaps } from "./course/LapSelect";
 import { LAP_CHOICES } from "../config/junkyard";
 import { choicesOf, isStockSettings, keepSettings, readSettings, settingOf, type SettingId } from "./settings";
-import { DETAILS, FPS_LIMITS, autoDetail, detailNow, createDetail, createPacer, further, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
+import { DETAILS, FPS_GOALS, FPS_LIMITS, autoDetail, detailNow, createDetail, createPacer, further, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
 import { extraRollChance } from "../config/progress";
 import { DRAG_GEAR, LONG_RACE } from "../config/blueprints";
-import { beatBoss, bossBeaten, bossOf, earnPrints, streakPrints } from "../lib/blueprints";
+import { beatBoss, bossBeaten, bossOf, earnPrints, keepPrints, streakPrints } from "../lib/blueprints";
 import { PrintDrop } from "../components/ui/Blueprint";
 import { BOSS_MARKS, RIDER_MARKS, type Mark } from "../components/ui/marks";
 import { noteFeat } from "../lib/deeds";
@@ -200,10 +203,16 @@ import { createGlare } from "./glare";
 import { createClouds } from "./clouds";
 import { createFinish } from "./finish";
 import { createRush } from "./rush";
+import { Now, createNow } from "./now";
 import { TRICK_MAX, createTricks, keepBests, savedBests, trickText } from "./tricks";
 import { RECHARGE_COINS, holds } from "../config/parts";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { SandboxCode } from "./SandboxCode";
+import { EVERYONE, readCommand, type Spawn } from "./console";
+import { createCosts, type CostReport } from "./costs";
+import { createCrew } from "./crew";
+import { ITEMS, itemName } from "./gifts";
+import { RideConsole } from "./RideConsole";
 import { streetBuilds } from "../data/npcBuilds";
 import "../styles/ride.css";
 
@@ -511,6 +520,22 @@ const readPack = (): boolean => {
     return true;
   }
 };
+/** What the console has changed. Any of it means the ride doesn't count. */
+interface Cheats {
+  fly: boolean;
+  jump: number;
+  run: number;
+}
+const NO_CHEATS: Cheats = { fly: false, jump: 1, run: 1 };
+const costLines = (r: CostReport): string => {
+  const t = copy.labs.ride.console.cost;
+  const ms = (n: number) => n.toFixed(1);
+  return [
+    t.top.replace("{draw}", ms(r.draw)).replace("{think}", ms(r.think)).replace("{fps}", String(Math.round(r.fps))),
+    t.size.replace("{calls}", r.calls.toLocaleString("en-US")).replace("{triangles}", r.triangles.toLocaleString("en-US")),
+    ...r.parts.filter((q) => q.ms >= 0.05).map((q) => `${(t.parts[q.part as keyof typeof t.parts] ?? q.part).padEnd(20)}${t.row.replace("{ms}", ms(q.ms).padStart(6))}`),
+  ].join("\n");
+};
 const FRIEND_COLORS = ["#ff6bd6", "#ffd24a", "#7dff8a", "#7ab8ff"];
 /** A race on the clock with a friend: in the same room right now, or against a run they sent. */
 type Friendly = "room" | "vs" | null;
@@ -770,9 +795,11 @@ function Ride({
         if (inTown) streetRef.current = true;
       });
     hearGo(() => (goRef.current = true));
+    hearGift((g) => takeGiftRef.current(g));
     return () => {
       gone = true;
       hearGo(null);
+      hearGift(null);
       hangUp();
     };
     // Once per map: the link and the room belong to this ride.
@@ -829,6 +856,8 @@ function Ride({
   const mountRef = useRef(false);
   const dotRef = useRef<HTMLElement>(null);
   /** Jump is held, which swims up. */
+  /** On foot the arrow keys turn your head, -1 or 1. A and D step sideways. */
+  const turnKeyRef = useRef(0);
   const riseRef = useRef(false);
   const jumpRef = useRef(false);
   /** Off the bike or about to be: "stop" can get off, "walk" is on foot, "bail" can jump off a moving bike, "near" can reach the bike, "lift" can pick it up, "over" is a level ended by a crash. */
@@ -842,7 +871,7 @@ function Ride({
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
   const guideRef = useRef<ReturnType<typeof createGuide> | null>(null);
   const toastTimer = useRef(0);
-  const [hud, setHud] = useState<Hud>({ goals: [], job: null, bag: 0, atYard: false, powers: [], daily: [], streak: 0, flow: null });
+  const [hudNow] = useState(() => createNow<Hud>({ goals: [], job: null, bag: 0, atYard: false, powers: [], daily: [], streak: 0, flow: null }));
   const wallet = useWallet();
   const { unlocked: member } = useEntitlement();
   /* Read every frame by the 3D loop, which must not restart when they change. */
@@ -866,7 +895,7 @@ function Ride({
   const arrowRef = useRef<HTMLElement | null>(null);
   const wayRef = useRef<HTMLElement | null>(null);
   const gapRef = useRef<HTMLSpanElement | null>(null);
-  const [traffic, setTraffic] = useState({ cyclists: 0, cars: 0 });
+  const [trafficNow] = useState(() => createNow({ cyclists: 0, cars: 0 }));
   const [muted, setMuted] = useState<boolean>(() => {
     try {
       return localStorage.getItem("amp.ride.muted") === "1";
@@ -1044,6 +1073,24 @@ function Ride({
   rollLootRef.current = rollLoot;
   /** EXP when this map was opened, so a result can say what the ride added. */
   const [expFrom] = useState(progressNow);
+  const giftName = (g: Gift) => (g.kind === "item" ? itemName(g.id) : copy.labs.ride.console[g.kind].replace("{n}", g.n.toLocaleString("en-US")));
+  const takeGift = (g: Gift) => {
+    if (g.kind === "item") keepPrize(g.id);
+    else if (g.kind === "coins") earnCoins(g.n);
+    else if (g.kind === "blueprints") keepPrints(g.n);
+    else if (g.kind === "member") {
+      /* The server has already put it on their account; this only makes the page ask again. */
+      invalidateMember();
+      window.dispatchEvent(new Event("amp:member"));
+    }
+    else {
+      rollLoot(undefined, g.n);
+      setLoot(true);
+    }
+    showToast(`${copy.labs.ride.console.got.replace("{what}", giftName(g))}${g.kind === "member" ? `. ${copy.labs.ride.console.memberWait}` : ""}`, 7000);
+  };
+  const takeGiftRef = useRef(takeGift);
+  takeGiftRef.current = takeGift;
   const giveLoot = (place: number, rounds = 1, boss = false) => {
     rollLoot(raceChances(place, rounds, (circuit?.hard ?? 0) + (boss ? BOSS_LOOT : 0)));
     setLoot(true);
@@ -1118,10 +1165,10 @@ function Ride({
   }, [mapOpen]);
   const drawMapRef = useRef<(() => void) | null>(null);
 
-  const showToast = useCallback((msg: string | null) => {
+  const showToast = useCallback((msg: string | null, ms = 2600) => {
     setToast(msg);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+    toastTimer.current = window.setTimeout(() => setToast(null), ms);
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   /* Say why the bike is sliding before the first corner. */
@@ -1142,6 +1189,87 @@ function Ride({
   }, []);
 
   /* Keyboard controls. */
+  /** The dev password was typed in on this device. Only asked when the coins are unlimited, so no other visitor makes the request. */
+  const [dev, setDev] = useState(false);
+  useEffect(() => {
+    if (!wallet.unlimited) return setDev(false);
+    let gone = false;
+    const ask = () =>
+      void fetch("/api/session")
+        .then((r) => r.json() as Promise<{ signedIn?: boolean }>)
+        .then((r) => !gone && setDev(r.signedIn === true))
+        .catch(() => undefined);
+    ask();
+    window.addEventListener("amp:member", ask);
+    return () => {
+      gone = true;
+      window.removeEventListener("amp:member", ask);
+    };
+  }, [wallet.unlimited]);
+  const consoleOk = dev && !noSandbox;
+  const consoleOkRef = useRef(false);
+  consoleOkRef.current = consoleOk;
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const openConsoleRef = useRef(() => {});
+  openConsoleRef.current = () => {
+    /* Nothing stays held down while a command is typed. */
+    window.dispatchEvent(new Event("blur"));
+    setSandboxOpen(false);
+    setConsoleOpen(true);
+  };
+  const cheatsRef = useRef<Cheats>({ ...NO_CHEATS });
+  useEffect(() => {
+    if (!consoleOk) Object.assign(cheatsRef.current, NO_CHEATS);
+  }, [consoleOk]);
+  /** Set by the ride once the map is up. */
+  const gameRef = useRef<{ spawn: (what: Spawn, n: number) => number; costs: (on: boolean) => void; onBike: () => boolean } | null>(null);
+  const [costs, setCosts] = useState<CostReport | "wait" | null>(null);
+  const players = live.room?.players.map((q) => ({ id: q.id, name: q.name, me: q.id === live.room?.you })) ?? [{ id: 0, name: cleanName(mine.name), me: true }];
+  const runCommand = async (typed: string): Promise<string[]> => {
+    const t = copy.labs.ride.console;
+    const cheats = cheatsRef.current;
+    const game = gameRef.current;
+    const c = readCommand(typed);
+    if (c.do === "help") return c.about ? [t.help[c.about]] : t.list;
+    if (c.do === "pick") return ITEMS[c.shelf].map((i) => `${i.short}  ${i.name}`);
+    if (c.do === "wrong") return [c.about ? t.help[c.about] : t.unknown];
+    if (c.do === "fly") {
+      cheats.fly = !cheats.fly;
+      return [cheats.fly ? (game?.onBike() ? t.flyWait : t.flyOn) : t.flyOff];
+    }
+    if (c.do === "jump" || c.do === "run") {
+      cheats[c.do] = c.times;
+      return [c.times === 1 ? t.normal : t[c.do].replace("{n}", String(c.times))];
+    }
+    if (c.do === "spawn") {
+      const came = game?.spawn(c.what, c.n) ?? 0;
+      return [came ? t.came[c.what].replace("{n}", String(came)) : t.none[c.what]];
+    }
+    if (c.do === "debug") {
+      const on = costs === null;
+      setCosts(on ? "wait" : null);
+      game?.costs(on);
+      return [on ? t.timing : t.hidden];
+    }
+    if (c.do === "who") return [t.who.replace("{names}", players.map((q) => (q.me ? `${q.name} (${t.me})` : q.name)).join(", "))];
+    const to = c.to.toLowerCase();
+    const found = players.filter((q) => to === EVERYONE || q.name.toLowerCase() === to || (q.me && (!to || to === "me")));
+    if (!found.length) return [t.noOne.replace("{name}", c.to)];
+    const { gift } = c;
+    const what = giftName(gift);
+    const code = live.code;
+    return Promise.all(
+      found.map(async (q) => {
+        if (q.me && gift.kind === "member") return t.memberMe;
+        if (q.me) takeGift(gift);
+        else {
+          const sent = await sendGift(code, q.id, gift);
+          if (sent !== "sent") return sent === "out" ? t.memberOut.replace("{name}", q.name) : t.giftFailed;
+        }
+        return t.gave.replace("{what}", what).replace("{name}", q.name);
+      }),
+    );
+  };
   useEffect(() => {
     const typing = (t: EventTarget | null) => {
       const el = t as HTMLElement | null;
@@ -1172,6 +1300,11 @@ function Ride({
       if (rootRef.current?.hasAttribute("data-down") && (k === "r" || k === "R")) {
         e.preventDefault();
         if (!e.repeat) newBikeRef.current = true;
+        return;
+      }
+      if (k === "/" && consoleOkRef.current) {
+        e.preventDefault();
+        if (!e.repeat) openConsoleRef.current();
         return;
       }
       if (k === "f" || k === "F") {
@@ -1219,16 +1352,19 @@ function Ride({
       } else if (k === "a" || k === "A" || k === "ArrowLeft") {
         e.preventDefault();
         if (!e.repeat) noteSteerTap(-1);
+        if (k === "ArrowLeft") turnKeyRef.current = -1;
         keys.left = true;
       } else if (k === "d" || k === "D" || k === "ArrowRight") {
         e.preventDefault();
         if (!e.repeat) noteSteerTap(1);
+        if (k === "ArrowRight") turnKeyRef.current = 1;
         keys.right = true;
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key;
       const keys = keysRef.current;
+      if (k === "ArrowLeft" || k === "ArrowRight") turnKeyRef.current = 0;
       if (k === " ") riseRef.current = false;
       if (k === "w" || k === "W" || k === "ArrowUp") keys.up = false;
       else if (k === "s" || k === "S" || k === "ArrowDown" || k === " ") keys.down = false;
@@ -1238,7 +1374,7 @@ function Ride({
     const onBlur = () => {
       keysRef.current = { up: false, down: false, left: false, right: false };
       touchRef.current = { throttle: false, brake: false, left: false, right: false };
-      launchRef.current = 0;
+      launchRef.current = turnKeyRef.current = 0;
       stoppieRef.current = riseRef.current = false;
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1305,6 +1441,9 @@ function Ride({
         ? Math.max(screen, Math.min(screen * 1.5, Math.sqrt(8.8e6 / Math.max(1, host.clientWidth * host.clientHeight))))
         : Math.min(screen, { low: inTown ? 1.4 : 1.6, medium: 1.25, high: inTown ? 1.5 : 2 }[level]);
       T.Texture.DEFAULT_ANISOTROPY = ultra ? 16 : 1;
+      let screenHz = 60;
+      /** Pictures a second to aim for: the level's own goal, as far as the limit and the screen allow. */
+      const goal = () => Math.min(FPS_GOALS[level], fpsLimitRef.current || 999, screenHz);
       let lateFor = 0;
       let pace = 1 / 60;
       let eased = 0;
@@ -1399,7 +1538,7 @@ function Ride({
       const inCity = inTown;
       const clearT: typeof camClearT = inCity ? camClearT : () => 1;
       const pushOut: typeof camPushOut = inCity ? camPushOut : (x, z) => ({ x, z });
-      const bound = inCity ? CITY_BOUND - 1 : Infinity;
+      const bound = inCity ? HILLS_TO - 5 : Infinity;
 
       const audio = createRideAudio(TRACKS[map]);
       audioRef.current = audio;
@@ -1634,6 +1773,7 @@ function Ride({
       const built = buildBikeModel(T, matFactory, choices, { quality: "high" });
       const bikeRoot = new T.Group();
       bikeRoot.name = "ride-bike";
+      bikeRoot.userData.cost = "bike";
       scene.add(bikeRoot);
       const pitchNode = new T.Group();
       bikeRoot.add(pitchNode);
@@ -1843,6 +1983,19 @@ function Ride({
       const powers = missions ? createPowerups() : null;
       const cityFx = missions ? createCityFx(T, scene) : null;
       const sunMap = isCircuit ? "circuit" : isCourse ? "course" : isDrag ? "drag" : isClimb ? "mountain" : "city";
+      const wildlife = isCourse
+        ? null
+        : createWildlife(T, scene, {
+            still: prefersStill(),
+            /* Deer keep clear of roads and houses, and in the city they live in the hills round it. */
+            deer: (x, z) =>
+              (!inCity || outBy(x, z) > 14) &&
+              [[10, 0], [-10, 0], [0, 10], [0, -10]].every(([a, b]) => world.surfaceAt(x + a, z + b) !== "road" && (world.roofAt?.(x + a, z + b) ?? null) === null),
+            height: (x, z) => world.heightAt(x, z),
+            open: (x, z) => !world.outOfBounds(x, z) && !world.inWater(x, z) && !world.collides(x, z, 0.5) && !world.obstaclesNear(x, z, 0.6).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.6),
+            ground: (x, z) => world.surfaceAt(x, z),
+            trees: (x, z, far) => world.obstaclesNear(x, z, far).filter((o) => o.kind === "tree"),
+          });
       const clouds = createClouds(T, scene, { still: prefersStill(), map: sunMap, small: phone, renderer });
       const sunlight = createSunlight(T, scene, renderer, sun, { level, map: sunMap, shadows: settingOf(settingsRef.current, "shadows") });
       /* Corner shade, ground fog and color grading. A phone draws the picture straight to the screen. */
@@ -1868,13 +2021,16 @@ function Ride({
       /** The sky, the rain and the wind in the trees. The same for a rider, somebody on foot and somebody falling. */
       const stepSky = (dt: number, x: number, y: number, z: number): boolean => {
         const [sb, wet] = [sandboxRef.current, rainRef.current];
-        if (sb.density !== appliedDensity) {
-          appliedDensity = sb.density;
-          world.setTrafficDensity(sb.density);
+        /* A drag race has the coast road to itself. */
+        const density = isDrag && strip.phase !== "free" ? 0 : sb.density;
+        if (density !== appliedDensity) {
+          appliedDensity = density;
+          world.setTrafficDensity(density);
         }
         if (sb.time !== appliedTime || wet !== appliedRain) applySky(sb.time, wet);
         if (!prefersStill()) blow(elapsed, wet ? 1.7 : 1);
         roadMarks?.step(x, y + 0.6, z);
+        wildlife?.step(dt, clock(), x, y, z);
         weather.step(dt, elapsed, sheltered);
         clouds.step(camera.position.x, isClimb ? y : 0, camera.position.z, clock());
         const struck = lightning.step(dt, wet && !sheltered, camera, !together() || amHost());
@@ -1901,7 +2057,7 @@ function Ride({
         const air = world.aircraft?.() ?? { plane: Infinity, heli: Infinity };
         audio.scene({
           dt: sceneClock, night: !appliedDay, lean, plane: air.plane, heli: air.heli, speed, grounded, surface, cars, covered: sheltered,
-          raining: rainRef.current, sea: world.roar?.(z) ?? 0, thunder, train: world.trainGap?.(x, z, y) ?? Infinity,
+          raining: rainRef.current, sea: world.roar?.(z) ?? 0, breaker: world.breaker?.(x, z), thunder, train: world.trainGap?.(x, z, y) ?? Infinity,
         });
         sceneClock = 0;
         thunder = null;
@@ -1950,8 +2106,10 @@ function Ride({
         if (finish) finish.draw(scene, camera, effectsRef.current && settingOf(settingsRef.current, "finish") > 0, y, elapsed);
         else renderer.render(scene, camera);
         weather.keep(camera, finish?.mirror);
+        if (braced) setBlur(45, state.yaw, camera.position);
         blur.draw(blurNow, blurTo, camera, player === null && cameraRef.current === "first");
         if (!opening) filmTake();
+        drawing += performance.now() - at;
       };
       if (testing) Object.assign((window as unknown as { rideInfo: object }).rideInfo, { draw, sky: (time: TimeOfDay, wet: boolean) => (setSandbox((v) => ({ ...v, time })), setRainOn(wet)) });
       /* With no street lamps the back of the bike would be a black shape, so its own colors carry a little light. */
@@ -2082,7 +2240,7 @@ function Ride({
       let seat: Seat | null = null;
       const benchGlow = createBenchGlow(T, ACCENT_GLOW);
       scene.add(benchGlow.group);
-      const bikeGlow = createBikeGlow(T, bikeRoot, ACCENT_GLOW);
+      const bikeGlow = createBikeGlow(T, bikeRoot, 0xffffff);
       let glowing = 0;
       /** Lights up what a click would use, and the dot with it. */
       const markUse = (what: "bike" | Seat | null, dt: number) => {
@@ -2094,6 +2252,7 @@ function Ride({
       };
       const goDown = () => {
         crashing = true;
+        boarding = 0;
         splashed = false;
         crashT = 0;
         newBikeRef.current = mountRef.current = jumpRef.current = false;
@@ -2103,6 +2262,7 @@ function Ride({
       };
       const getUp = () => {
         crashing = false;
+        boarding = 0;
         me = null;
         seat = null;
         markUse(null, 0);
@@ -2566,7 +2726,7 @@ function Ride({
         camInit = false;
         camera.fov = 62;
         camera.updateProjectionMatrix();
-        world.setTrafficDensity(sandboxRef.current.density);
+        appliedDensity = Number.NaN;
         setReplay(null);
       };
       const answerReplay = (ask: NonNullable<typeof replayAskRef.current>, now: number) => {
@@ -2947,7 +3107,7 @@ function Ride({
       /** The rider pressed Respawn: a short fade, then back to the start on the mountain, back on the road anywhere else. */
       const underfoot: FootGround = {
         floor: (x, z, y) => world.heightAt(x, z, y),
-        solid: (x, z, y) => crashSolid(x, z, y + 0.5, y),
+        solid: (x, z, y) => crashSolid(x, z, y + 0.5, y) || !!world.propAt?.(x, y + 0.3, z, 0.02),
         water: (x, z) => world.inWater(x, z),
         top: world.waterAt,
         /* Buildings have a top to stand on, and so does a parked car. A tree does not. */
@@ -2955,11 +3115,14 @@ function Ride({
           if (world.outOfBounds(x, z)) return null;
           const top = world.roofAt?.(x, z) ?? null;
           if (top !== null) return top;
+          const prop = world.propAt?.(x, y + 0.3, z, 0.33);
+          if (prop) return prop.kind === "lamp" || prop.kind === "meter" ? null : prop.y + PROP_SPECS[prop.kind].h;
           for (const o of world.obstaclesNear(x, z, 0.3))
             if (o.h !== undefined && Math.hypot(o.x - x, o.z - z) < o.r + 0.33) return isDrag ? o.h : world.heightAt(o.x, o.z, y + 0.6) + o.h;
           return null;
         },
         movers: crashMovers,
+        edge: (x, z) => world.outOfBounds(x, z),
       };
       /** A dry, open spot for a bike: as close as it gets to one of these. */
       const openSpot = (x: number, z: number, y: number) =>
@@ -2967,10 +3130,12 @@ function Ride({
       /* The stand swings out under a parked bike, and the bike settles over onto it. */
       let stand: ReturnType<typeof createKickstand> | null = null;
       let standing = 0;
+      let settling = true;
       const stepStand = (down: boolean, dt: number) => {
+        settling = down;
         if (!stand && bikeRoot.getObjectByName("ub_peg_left")) stand = createKickstand(T, modelRoot, -0.02);
         const was = standing;
-        standing = clampNum(standing + (down ? dt / 0.75 : -dt / 0.4), 0, 1);
+        standing = clampNum(standing + (down ? dt / 0.75 : -dt / 0.6), 0, 1);
         stand?.set(glideBy(standing / 0.45));
         if (down && was < 0.45 && standing >= 0.45) audio.fx.foot.stand();
       };
@@ -2980,30 +3145,75 @@ function Ride({
       };
       /** How far over the bike is on its stand: it drops onto it, and gives a little. */
       const standLean = () => {
+        /* Coming up off it is one smooth push, with none of the rocking it does going down. */
+        if (!settling) return STAND_LEAN * standing ** 3 * (standing * (standing * 6 - 15) + 10);
         const k = clampNum((standing - 0.4) / 0.6, 0, 1);
         return STAND_LEAN * (glideBy(k * 1.25) + Math.sin(k * Math.PI * 3) * 0.14 * (1 - k));
       };
       /* Getting on and off, the eyes travel from where they were instead of jumping. */
-      const glide = { t: 1, secs: 1, pos: new T.Vector3(), quat: new T.Quaternion() };
+      const glide = { t: 1, secs: 1, pos: new T.Vector3(), quat: new T.Quaternion(), from: new T.Vector3(), swing: true, carry: false };
+      /** Seconds left of getting on. It is all seen from the rider's own eyes, and only then does the camera pull back. */
+      let boarding = 0;
+      const board = () => {
+        cheatsRef.current.fly = false;
+        if (still) return;
+        glideFrom(BOARD - SETTLE);
+        boarding = BOARD;
+      };
+      /** A bike that was brought to you, or you to it: already on the seat when the picture comes back. */
+      const seated = () => {
+        if (still) return;
+        glide.t = 1;
+        boarding = SETTLE;
+      };
+      const glideOut = new T.Euler();
+      const glideIn = new T.Euler();
+      const ownEyes = () => cameraRef.current === "first" || boarding > 0;
       const glideFrom = (secs: number) => {
         glide.t = still ? 1 : 0;
         glide.secs = secs;
         glide.pos.copy(camera.position);
         glide.quat.copy(camera.quaternion);
+        glide.from.set(state.x, vert.y, state.z);
+        glide.swing = true;
+        glide.carry = !me;
       };
       const stepGlide = (dt: number) => {
         if (glide.t >= 1) return;
         glide.t = Math.min(1, glide.t + dt / glide.secs);
-        const k = glideBy(glide.t);
-        const lift = Math.sin(glide.t * Math.PI) * 0.14;
+        const k = glide.t ** 3 * (glide.t * (glide.t * 6 - 15) + 10);
+        /* Nothing here may start or stop with a kick, so the rise and the roll both ease in and out. */
+        const ease = Math.sin(glide.t * Math.PI) ** 2;
+        /* Riding off already: where the eyes started comes along with the bike. */
+        if (!me || glide.carry) {
+          glide.pos.x += state.x - glide.from.x;
+          if (!me) glide.pos.y += vert.y - glide.from.y;
+          glide.pos.z += state.z - glide.from.z;
+          glide.from.set(state.x, vert.y, state.z);
+        }
         camera.position.lerpVectors(glide.pos, camera.position, k);
-        camera.position.y += lift;
-        camera.quaternion.slerpQuaternions(glide.quat, camera.quaternion, k);
+        if (glide.swing) camera.position.y += ease * 0.13;
+        /* Turned and tilted apart from each other: done as one, looking down while turning tips the head over. */
+        glideOut.setFromQuaternion(glide.quat, "YXZ");
+        glideIn.setFromQuaternion(camera.quaternion, "YXZ");
+        const turn = Math.atan2(Math.sin(glideIn.y - glideOut.y), Math.cos(glideIn.y - glideOut.y));
+        camera.rotation.set(glideOut.x + (glideIn.x - glideOut.x) * k, glideOut.y + turn * k, glideOut.z + (glideIn.z - glideOut.z) * k, "YXZ");
         /* A leg swinging over the seat rolls the head a little. */
-        camera.rotateZ(Math.sin(glide.t * Math.PI * 2) * 0.035);
+        if (glide.swing) camera.rotateZ(Math.sin(glide.t * Math.PI * 2) * ease * 0.05);
+      };
+      /** On the seat the weight drops and comes back up. Then, in third person, the camera eases out behind. */
+      const stepBoard = (dt: number) => {
+        if (boarding <= 0) return;
+        if (boarding < SETTLE) camera.position.y -= Math.sin((boarding / SETTLE) * Math.PI) ** 2 * 0.045;
+        boarding -= dt;
+        if (boarding > 0) return;
+        boarding = 0;
+        if (cameraRef.current === "first") return;
+        glideFrom(1.15);
+        glide.swing = false;
       };
       /** A fallen bike on its way up to its wheels, in somebody's hands. */
-      const raise = { t: 1, pos: new T.Vector3(), quat: new T.Quaternion(), to: new T.Vector3(), yaw: 0, roll: 0, pitch: 0, turn: 0, slope: 0 };
+      const raise = { t: 1, pos: new T.Vector3(), quat: new T.Quaternion(), to: new T.Vector3(), yaw: 0, roll: 0, pitch: 0, turn: 0, slope: 0, sink: 0 };
       const upright = new T.Quaternion();
       const upAxis = new T.Vector3(0, 1, 0);
       const startRaise = (x: number, z: number, y: number, yaw: number) => {
@@ -3013,7 +3223,7 @@ function Ride({
         raise.pos.copy(bikeRoot.position);
         raise.quat.copy(bikeRoot.quaternion);
         raise.to.set(x - sx * REAR_ABS, floor + 0.02, z - sz * REAR_ABS);
-        Object.assign(raise, { yaw, roll: tilt.rotation.z, turn: tilt.rotation.y, pitch: pitchNode.rotation.x });
+        Object.assign(raise, { yaw, roll: tilt.rotation.z, turn: tilt.rotation.y, pitch: pitchNode.rotation.x, sink: tilt.position.y + WHEEL_R });
         raise.slope = clampNum(Math.atan2(world.heightAt(x + sx * WHEELBASE, z + sz * WHEELBASE, floor + 0.6) - floor, WHEELBASE), -0.5, 0.5);
         fallen = false;
         standing = 0;
@@ -3029,7 +3239,7 @@ function Ride({
         pitchNode.rotation.x = raise.pitch + (raise.slope - raise.pitch) * k;
         tilt.rotation.y = raise.turn * (1 - k);
         tilt.rotation.z = raise.roll * (1 - k) + Math.sin(raise.t * 15) * 0.025 * k * (1 - raise.t);
-        tilt.position.y = -WHEEL_R;
+        tilt.position.y = raise.sink * (1 - k) - WHEEL_R;
         if (raise.t >= 1) audio.fx.thud(0.12);
       };
       /** Nobody on it and still rolling: it runs straight for a while, then starts to weave, and goes down. */
@@ -3092,12 +3302,15 @@ function Ride({
         roadRef.current = false;
         if (tryOver || !world.roadNear) return false;
         const at = world.roadNear(state.x, state.z);
+        const walking = !!me;
         rideOffFrom(at.x, at.z, world.heightAt(at.x, at.z), at.yaw);
+        if (walking) seated();
         return true;
       };
       /** Off the bike and on your own feet, beside it. */
       const stepOff = (x: number, z: number, y: number, yaw: number, down: number) => {
         seat = press = null;
+        boarding = 0;
         me = newWalker(x, world.heightAt(x, z, y + 0.6), z, yaw, down);
         if (world.waterTop !== undefined && world.inWater(x, z)) me.y = Math.max(me.y, Math.min(y, world.waterTop - 1.15));
         state.x = x;
@@ -3120,13 +3333,13 @@ function Ride({
       const getOff = () => {
         const [fx, fz] = [Math.sin(state.yaw), -Math.cos(state.yaw)];
         /* The left side, unless something is in the way. */
-        const side = [-0.75, 0.75].find((k) => !crashSolid(state.x - fz * k, state.z + fx * k, vert.y + 0.5, vert.y)) ?? 0;
+        const side = [-1.05, 1.05, -0.75, 0.75].find((k) => !crashSolid(state.x - fz * k, state.z + fx * k, vert.y + 0.5, vert.y)) ?? 0;
         fallen = tryOver = false;
         reel?.stop();
         skids.cut();
         scratches.cut();
         wheelieRef.current?.toggleAttribute("hidden", true);
-        glideFrom(0.85);
+        glideFrom(1.3);
         standing = 0;
         raise.t = 1;
         loose = null;
@@ -3135,9 +3348,16 @@ function Ride({
         const spill = speed > 2;
         stepOff(state.x - fz * side, state.z + fx * side, y, yaw, spill ? GET_UP + clampNum(speed * 0.12, 1, 3) : 0);
         bailed = spill;
+        glide.carry = spill;
+        /* Stepping off, you turn round to the side of the bike. */
+        if (!spill && me && side) {
+          (me as Walker).yaw = yaw - (Math.sign(side) * Math.PI) / 2;
+          gazing.pitch = -0.5;
+        }
         if (!spill || !me) return;
         /* Jumping off a moving bike: you slide, it does not know you have gone. */
-        glide.secs = 0.3;
+        glide.secs = 0.55;
+        glide.from.set(state.x, vert.y, state.z);
         const who = me as Walker;
         who.y = Math.max(who.y, y);
         who.vx = fx * speed * 0.86 - fz * side * 1.6;
@@ -3188,7 +3408,8 @@ function Ride({
         return found;
       };
       const sitDown = (who: Walker, on: Seat) => {
-        glideFrom(0.9);
+        /* Turning right round to sit takes longer than dropping straight onto it. */
+        glideFrom(1 + Math.abs(Math.atan2(Math.sin(on.yaw - who.yaw), Math.cos(on.yaw - who.yaw))) * 0.2);
         seat = on;
         sprinting = false;
         Object.assign(who, { x: on.x, y: on.y, z: on.z, yaw: on.yaw, vx: 0, vy: 0, vz: 0, grounded: true, climbing: false });
@@ -3201,7 +3422,7 @@ function Ride({
         const on = seat;
         const spot = [0, 0.8, -0.8, 1.6, -1.6, Math.PI].map((a) => [on.x + Math.sin(on.yaw + a) * 1.15, on.z - Math.cos(on.yaw + a) * 1.15] as const).find(([x, z]) => !crashSolid(x, z, on.y + 0.5, on.y) && Math.abs(world.heightAt(x, z, on.y + 0.6) - on.y) < 1);
         if (!spot) return;
-        glideFrom(0.7);
+        glideFrom(0.9);
         seat = null;
         [who.x, who.z] = spot;
         who.y = world.heightAt(who.x, who.z, on.y + 0.6);
@@ -3229,25 +3450,30 @@ function Ride({
           holdAgain = false;
           holdMouse();
         }
-        /* With the mouse turning, the side keys step sideways. */
+        /* A and D step sideways, the arrow keys and the touch buttons turn. */
+        const steer = (touch.right ? 1 : 0) - (touch.left ? 1 : 0);
         const aside = (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0);
         const ahead = keys.up || touch.throttle;
         /* A double tap on W or Run, then held. */
         if (launchRef.current) sprinting = true;
         launchRef.current = 0;
-        if (!ahead) sprinting = false;
+        if (!ahead && !aside && who.grounded && !riseRef.current) sprinting = false;
         /* Sitting down, any move gets up again. */
         if (seat && glide.t >= 1 && (jump || ahead || keys.down || (held && aside))) standUp(who);
         const event = seat ? SITTING : stepWalker(
           who,
           {
             run: raise.t < 1 ? 0 : (ahead ? 1 : 0) - (keys.down ? 1 : 0),
-            turn: held ? 0 : aside,
-            side: held ? aside : 0,
+            turn: turnKeyRef.current || steer,
+            side: turnKeyRef.current || steer ? 0 : aside,
             sprint: sprinting,
             gaze: gazing.pitch,
             rise: riseRef.current,
-            jump,
+            /* Hold it down and you hop again the moment you land. */
+            fly: cheatsRef.current.fly && !seat,
+            high: cheatsRef.current.jump,
+            quick: cheatsRef.current.run,
+            jump: jump || (riseRef.current && who.grounded && !who.climbing),
           },
           underfoot,
           dt,
@@ -3345,8 +3571,13 @@ function Ride({
         newBikeRef.current = mountRef.current = false;
         if (fresh || (on && tryOver)) {
           if (tryOver) startClimb();
-          else if (openSpot(who.x, who.z, who.y)) rideOffFrom(who.x, who.z, who.y, who.yaw);
-          else respawn();
+          else if (openSpot(who.x, who.z, who.y)) {
+            rideOffFrom(who.x, who.z, who.y, who.yaw);
+            board();
+          } else {
+            respawn();
+            seated();
+          }
         } else if (on && seat) {
           standUp(who);
         } else if (on && use && use !== "bike") {
@@ -3357,10 +3588,9 @@ function Ride({
           const y = bike.y - (fallen ? 0.3 : 0);
           const open = openSpot(bx, bz, y);
           if (fallen) return startRaise(open ? bx : who.x, open ? bz : who.z, open ? y : who.y, -turned.y);
-          glideFrom(0.8);
-          audio.fx.foot.stand();
           if (open) rideOffFrom(bx, bz, y, -turned.y);
           else rideOffFrom(who.x, who.z, who.y, -turned.y);
+          board();
         }
       };
       /** Always from the rider's own eyes: nobody is drawn on foot. */
@@ -3369,7 +3599,7 @@ function Ride({
         const sat = watching ? glideBy(1 - who.down / GET_UP) : 1;
         const pose = seat ? { high: SAT, down: 0, tilt: 0 } : still ? rising(0) : watching ? { high: 0.36 + (rising(0).high - 0.36) * sat, down: 0, tilt: 0.3 * (1 - sat) } : rising(who.down);
         const pace = Math.hypot(who.vx, who.vz);
-        const much = still ? 0 : stepping * clampNum(pace / 6.4, 0.35, 1.5);
+        const much = still ? 0 : stepping * clampNum(pace / 4.2, 0.35, 1.5);
         const [swing, lift] = [Math.cos(gait * Math.PI), Math.abs(Math.sin(gait * Math.PI))];
         /* Each foot takes the head down, over to its own side and back up. In the water it only rocks. */
         const bob = seat ? (still ? 0 : Math.sin(elapsed * 1.5) * 0.006) : who.swimming ? (still ? 0 : Math.sin(elapsed * 1.7) * 0.03) : (lift - 0.6) * 0.055 * much + (still ? 0 : knees.x * 0.9);
@@ -3853,6 +4083,7 @@ function Ride({
         sharePlace();
         tellMe(progress());
       };
+      const crew = createCrew((x, z, y) => world.heightAt(x, z, y + 0.6));
       const stepFriends = (dt: number) => {
         sharePlace();
         const list: Shown[] = [];
@@ -3904,6 +4135,10 @@ function Ride({
           }
           /* Side by side or not drawn: two bikes in one spot hide each other. */
           if (pose && Math.hypot(pose[0] - state.x, pose[2] - state.z) > 1.3) list.push({ key: "vs", name: sent.name, choices: buildOf(sent.build, 0), pose, color: "#59d8ff" });
+        }
+        if (crew.size) {
+          const ride = me || crashing ? null : { x: state.x, y: vert.y, z: state.z, yaw: state.yaw };
+          for (const [i, pose] of crew.step(ride, dt).entries()) list.push({ key: `crew${i}`, name: "", choices: streetBuilds[i % streetBuilds.length], pose, color: FRIEND_COLORS[i % FRIEND_COLORS.length] });
         }
         /* Filming: only real friends stay in the picture. */
         if (take) list.splice(0, list.length, ...list.filter((q) => q.color !== "#ffffff"));
@@ -4138,7 +4373,9 @@ function Ride({
             invuln = 0;
           },
           world,
+          wildlife,
           foot: () => me && { ...me, pitch: gazing.pitch, sprinting, standing, loose, fallen, raise: raise.t, knees: knees.x },
+          boarding: () => boarding,
           put: (at: Partial<Walker>, pitch = gazing.pitch) => void (me && Object.assign(me, at), (gazing.pitch = pitch)),
           damage: damage.counts,
           down: () => startCrash(state.speedMps, 0, "impact"),
@@ -4183,6 +4420,8 @@ function Ride({
       let faultAt = -9e9;
       /** While the opening picture is still up. */
       let opening = false;
+      /** Finding out what this computer can draw: as it looks at speed, since that is when it has to keep up. */
+      let braced = false;
       let unsteady: (() => void) | undefined;
       const onTime = createPacer();
       /** One step lighter, the least missed first: corner shade, a softer picture, shadows, and the effects near the end. */
@@ -4205,6 +4444,30 @@ function Ride({
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
         return performance.now() - from;
       };
+      const costing = createCosts(renderer, scene, timed, draw, [
+        { part: "shadows", off: () => (renderer.shadowMap.autoUpdate = false), on: () => (renderer.shadowMap.autoUpdate = true) },
+        { part: "effects", off: () => (effectsRef.current = false), on: () => (effectsRef.current = true) },
+        { part: "sharpness", off: () => renderer.setPixelRatio((sharp * picture) / 2), on: () => renderer.setPixelRatio(sharp * picture) },
+      ]);
+      let costingNow = false;
+      /** What the ride itself takes, without the picture, smoothed. */
+      let thinking = 0;
+      let drawing = 0;
+      gameRef.current = {
+        onBike: () => !me,
+        costs: (on) => {
+          costingNow = on;
+          if (on) costing.start();
+          else costing.stop();
+        },
+        spawn: (what, n) => {
+          const yaw = me ? me.yaw : state.yaw;
+          if (what === "traffic") return world.bringTraffic?.(state.x, state.z, n) ?? 0;
+          if (what === "animals") return wildlife?.bring(state.x, state.z, yaw, n) ?? 0;
+          crew.set(n);
+          return n;
+        },
+      };
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
         /* A lower limit waits while a video is being made. */
@@ -4217,7 +4480,17 @@ function Ride({
         try {
           for (let i = 1; i <= steps; i++) {
             unseen = i < steps;
+            const began = performance.now();
+            drawing = 0;
             frame(steps > 1 ? from + ((now - from) * i) / steps : now, now - from);
+            thinking += (performance.now() - began - drawing - thinking) * 0.1;
+          }
+          if (costingNow && !player && !crashing && !spinRef.current) {
+            const report = costing.step(thinking);
+            if (report) {
+              costingNow = false;
+              setCosts(report);
+            }
           }
         } catch (e) {
           unseen = false;
@@ -4241,7 +4514,7 @@ function Ride({
         const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
         slowFor = Math.max(0, slowFor - real);
         /* Slow against what was asked for: a 30 limit is not a struggling machine. */
-        const late = 1.12 / Math.min(60, fpsLimitRef.current || 60);
+        const late = 1.12 / goal();
         /* Judged on the average, not on single late frames: every other frame late is 40 a second,
            and the good ones in between used to cancel the bad ones out, so it stayed there. */
         if (!unseen) pace += (Math.min(gap / 1000, 0.1) - pace) * 0.06;
@@ -4250,7 +4523,7 @@ function Ride({
           /* Only when the picture itself is slow to draw. A browser saving battery holds every page to
              30 a second, and a softer picture would not change that. */
           const took = timed(draw);
-          if (took < 14) lateFor = -30;
+          if (took < 840 / goal()) lateFor = -30;
           else {
             ease();
             /* Under 40 a second is felt at once, so it takes two steps. */
@@ -4599,6 +4872,11 @@ function Ride({
         stoodFor = canStop && state.speedMps < 0.5 && !keys.up && !touch.throttle ? stoodFor + dt : 0;
         /* With keys, F does it. A phone needs something to tap, and only where a race is not at stake. */
         showFoot(stoodFor > 0.5 ? "stop" : canLeave && fingers && state.speedMps > 4 && (inCity || roamRef.current) ? "bail" : "");
+        if (cheatsRef.current.fly && canLeave) {
+          getOff();
+          draw();
+          return;
+        }
         if (mountRef.current) {
           mountRef.current = false;
           if (state.speedMps < 2 ? canStop : canLeave) {
@@ -4608,10 +4886,12 @@ function Ride({
           }
         }
         if (roadRef.current && !((inCity || roamRef.current) && canLeave && toRoad())) roadRef.current = false;
+        /* Still getting on: the bike waits. */
+        if (boarding > 0) state.speedMps = 0;
         const input = {
-          throttle: !holdControls && !finished && (keys.up || touch.throttle) ? 1 : 0,
-          brake: finished || (!holdControls && (keys.down || touch.brake)) ? 1 : 0,
-          steer: holdControls ? 0 : (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
+          throttle: boarding <= 0 && !holdControls && !finished && (keys.up || touch.throttle) ? 1 : 0,
+          brake: finished || (boarding <= 0 && !holdControls && (keys.down || touch.brake)) ? 1 : 0,
+          steer: holdControls || boarding > 0 ? 0 : (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
         };
         /* On the start line: hold the button, or throttle and brake, to spin the rear tire warm. The
            lights wait for it, unless friends are on the grid too. */
@@ -4675,7 +4955,8 @@ function Ride({
         const sbSpeed = locked || sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
         const sbTorque = locked ? 1 : clampSandboxTorquePct(sb.torqueScale * 100) / 100;
         god = !locked && sb.safe;
-        modified = god || sbSpeed !== null || sbTorque !== 1;
+        const cheats = cheatsRef.current;
+        modified = god || sbSpeed !== null || sbTorque !== 1 || cheats.fly || cheats.jump !== 1 || cheats.run !== 1;
         stripMod ||= modified;
         runMod ||= modified;
         let specNow: RideSpec =
@@ -5659,7 +5940,11 @@ function Ride({
         }
         /* Loose ground rocks the bike from side to side too. */
         const sideways = offRoad && !still ? roughAt(next.x * 0.8 + 40, next.z * 0.8, true, false) * contact * 0.55 : 0;
-        stepStand(false, dt);
+        /* It stays on its stand until somebody is sitting on it. */
+        if (boarding <= SETTLE) {
+          if (boarding > 0 && standing >= 1) audio.fx.foot.stand();
+          stepStand(false, dt);
+        }
         tilt.rotation.z = lean + sideways + standLean();
         tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
@@ -5859,7 +6144,7 @@ function Ride({
         }
         /* Flat out, the whole view trembles. */
         if (fxOn && vert.grounded) jolt = Math.max(jolt, fast * 0.035 + 0.04 * clampNum((mph - 120) / 180, 0, 1));
-        const fovTarget = Math.min(104, (cameraRef.current === "first" ? 70 : 62) + settingOf(mine, "view") + fovBoost * (cameraRef.current === "first" ? 0.78 : 1));
+        const fovTarget = Math.min(104, (ownEyes() ? 70 : 62) + settingOf(mine, "view") + fovBoost * (ownEyes() ? 0.78 : 1));
         if (Math.abs(camera.fov - fovTarget) > 0.02) {
           camera.fov += (fovTarget - camera.fov) * Math.min(1, dt * 3.2);
           camera.updateProjectionMatrix();
@@ -5878,7 +6163,7 @@ function Ride({
         /* Camera: third person by default, optional first person (no rider avatar). */
         const speedFactor = Math.min(1, s / 10);
         const bob = still ? 0 : Math.sin(elapsed * 8.5) * 0.016 * speedFactor;
-        if (cameraRef.current === "first") {
+        if (ownEyes()) {
           /* The rider's head. It hangs off the bike, so the bars stay in view through every
              lean, wheelie and stoppie, and it moves with the trick: back over the seat as
              the front comes up, forward over the bars as the rear does. */
@@ -6159,7 +6444,7 @@ function Ride({
             const guide = (guideRef.current ??= createGuide());
             setGuide(unlessSame<GuideStep | null>(guide.step({ mph: state.speedMps * 2.23694, braking: input.brake > 0.1, wheelie: wheelieWasUp, peg: peg.dig >= PEG_DOWN, coins: walletRef.current, bag: missions.bag() })));
             const job = missions.job();
-            setHud(unlessSame<Hud>({
+            hudNow.set(unlessSame<Hud>({
               flow: null,
               goals: missions.objectives(),
               bag: missions.bag(),
@@ -6172,14 +6457,15 @@ function Ride({
           }
           if (flow) {
             const run = flow.state();
-            setHud((h) => unlessSame({ ...h, flow: run.last ? run : null })(h));
+            hudNow.set((h) => unlessSame({ ...h, flow: run.last ? run : null })(h));
           }
-          setTraffic(unlessSame({ ...world.trafficCounts }));
+          trafficNow.set(unlessSame({ ...world.trafficCounts }));
           setCharge(Math.ceil(chargeRef.current * 100));
           chargeClock += 1;
           if (inCity && chargeClock % 14 === 0) saveCharge(chargeRef.current);
         }
         stepGlide(dt);
+        stepBoard(dt);
         draw();
       };
 
@@ -6225,6 +6511,7 @@ function Ride({
         roadMarks?.dispose();
         spray.dispose();
         lightning.dispose();
+        wildlife?.dispose();
         clouds.dispose();
         finish?.dispose();
         grimeLook.dispose();
@@ -6316,15 +6603,25 @@ function Ride({
         setStage(4);
         await breathe();
         /* Settle how much this computer can draw now, behind the picture, not in the first corner. */
+        braced = true;
         const typical = (n: number) => Array.from({ length: n }, () => timed(oneFrame)).sort((a, b) => a - b)[n >> 1];
         let took = typical(5);
-        const room = 800 / Math.min(60, fpsLimitRef.current || 60);
+        /* How often this screen shows a picture: asking for more than that is wasted. */
+        const shown: number[] = [];
+        for (let i = 0; i < 16 && !disposed && !document.hidden; i++) {
+          const was = performance.now();
+          await new Promise(requestAnimationFrame);
+          shown.push(performance.now() - was);
+        }
+        screenHz = Math.max(60, Math.round(1000 / Math.max(4, shown.sort((a, b) => a - b)[shown.length >> 1] ?? 16.7)));
+        const room = 800 / goal();
         for (const from = performance.now(); took > room && eased < 6 && !testing && !disposed && performance.now() - from < 4000; ) {
           ease();
           timed(oneFrame);
           took = typical(4);
           await breathe();
         }
+        braced = false;
         /* And hold the picture until frames come evenly, for two seconds at most. */
         const gaps: number[] = [];
         for (const from = performance.now(); !disposed && !document.hidden && performance.now() - from < 2000; ) {
@@ -6342,7 +6639,8 @@ function Ride({
       } catch (e) {
         console.error(e);
       }
-      opening = false;
+      opening = braced = false;
+      riders.calm();
       if (disposed) return;
       last = performance.now();
       setReady(true);
@@ -6506,7 +6804,7 @@ function Ride({
                   <span>{spec.weightLb} lb rider</span>
                   {!inTown ? null : (
                     <span className="ride-city" aria-live="off">
-                      City: {traffic.cars} cars, {traffic.cyclists} bikes
+                      City: <Now of={trafficNow}>{(traffic) => `${traffic.cars} cars, ${traffic.cyclists} bikes`}</Now>
                     </span>
                   )}
                   <span className="ride-credit">
@@ -6519,7 +6817,7 @@ function Ride({
                 </details>
               </div>
               {!inTown || street !== null ? null : (
-                <div className="ride-objectives" aria-label={words.city.goalsTitle}>
+                <Now of={hudNow}>{(hud) => <div className="ride-objectives" aria-label={words.city.goalsTitle}>
                   <span className="ride-obj-head">
                     {words.city.goalsTitle}
                     <b className="ride-coins">
@@ -6580,9 +6878,9 @@ function Ride({
                       {words.daily.bonusTail}
                     </p>
                   </Drawer>
-                </div>
+                </div>}</Now>
               )}
-              {hud.powers.length ? (
+              <Now of={hudNow}>{(hud) => hud.powers.length ? (
                 <ul className="ride-powers">
                   {hud.powers.map((p) => (
                     <li key={p.id} style={{ "--power": `#${POWERS.find((q) => q.id === p.id)!.color.toString(16).padStart(6, "0")}` } as CSSProperties}>
@@ -6592,7 +6890,7 @@ function Ride({
                     </li>
                   ))}
                 </ul>
-              ) : null}
+              ) : null}</Now>
             </div>
             <div className="ride-actions">
               <div className="ride-modes">
@@ -6846,7 +7144,7 @@ function Ride({
                 </>
               ) : null}
               {isCourse ? <LapSelect value={laps} hard={circuit?.hard} onPick={pickLaps} /> : null}
-              {isCourse || isDrag ? null : <label className="ride-select-row">
+              {isCourse ? null : <label className="ride-select-row">
                 <span>Traffic</span>
                 <select
                   className="ride-select"
@@ -7025,8 +7323,14 @@ function Ride({
                   <p className="ride-select-note">{words.luck.note}</p>
                 </>
               ) : null}
+              {consoleOk ? (
+                <div className="ride-code">
+                  <button type="button" className="ride-btn" onClick={() => openConsoleRef.current()}>{words.console.open}</button>
+                  <p>{words.console.note}</p>
+                </div>
+              ) : null}
               <SandboxCode
-                open={wallet.unlimited}
+                open={dev}
                 lucky={lucky}
                 onLucky={() => {
                   keep(LUCK_KEY, 1);
@@ -7134,7 +7438,7 @@ function Ride({
             </span>
           </div>
 
-          {hud.flow ? (
+          <Now of={hudNow}>{(hud) => hud.flow ? (
             <div className="ride-flow" data-hot={hud.flow.mult >= FLOW_MAX || undefined}>
               <b>{hud.flow.mult.toFixed(1)}x</b>
               <span>{hud.flow.last ? words.flow.moves[hud.flow.last] : ""}</span>
@@ -7143,7 +7447,7 @@ function Ride({
               </span>
               <i className="ride-flow-left" style={{ transform: `scaleX(${hud.flow.left})` }} aria-hidden="true" />
             </div>
-          ) : null}
+          ) : null}</Now>
           {isCourse && (
             <div className="ride-clock" role="timer" aria-label={words.clockLabel}>
               <b ref={clockRef}>0.00</b>
@@ -7162,7 +7466,7 @@ function Ride({
               </span>
             </div>
           )}
-          {hud.job && street === null && (
+          <Now of={hudNow}>{(hud) => hud.job && street === null && (
             <div className={`ride-job${hud.job.run ? " is-run" : ""}`} aria-label={words.city.jobLabel}>
               <i className="ride-job-arrow" ref={arrowRef} aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="22" height="22">
@@ -7194,7 +7498,7 @@ function Ride({
                 </span>
               </span>
             </div>
-          )}
+          )}</Now>
           {isDrag && (
             <div className="ride-clock" role="timer" aria-label={words.dragClock} hidden={drag.phase === "free"}>
               <b ref={clockRef}>0.00</b>
@@ -7615,7 +7919,19 @@ function Ride({
             />
           ) : null}
 
-          {fpsOn ? <b className="ride-fps" ref={fpsRef} aria-hidden="true" /> : null}
+          {consoleOpen && consoleOk ? (
+            <RideConsole
+              names={players.map((q) => (q.me ? "me" : q.name))}
+              onRun={runCommand}
+              onClose={() => {
+                setConsoleOpen(false);
+                rootRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          ) : null}
+          {costs && costs !== "wait" && consoleOk ? <pre className="ride-costs">{costLines(costs)}</pre> : null}
+
+          {fpsOn || costs ? <b className="ride-fps" ref={fpsRef} aria-hidden="true" /> : null}
 
           <div className="ride-rush" aria-hidden="true" />
           {(isCourse || inTown) && (

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { BOT, CODE, POSE, ROOM_MAPS, SEND_HZ, SHARE_HZ, TAPE_ID, TAPE_STEPS, TIMES, areBots, isDeed, isPose, isShared, readCode, type RoomMap, type Shared, type FromServer, type Pose, type RoomState, type Setup, type Tape, type TimeOfDay } from "../config/rooms";
+import { BOT, CODE, POSE, ROOM_MAPS, SEND_HZ, SHARE_HZ, TAPE_ID, TAPE_STEPS, TIMES, areBots, cleanGift, isDeed, isPose, isShared, readCode, type RoomMap, type Shared, type FromServer, type Gift, type Pose, type RoomState, type Setup, type Tape, type TimeOfDay } from "../config/rooms";
 
 /** The page's side of racing friends: one connection, who is in the room, and where they are. */
 export type LiveError = "code" | "gone" | "full" | "lost" | "off" | "busy";
@@ -50,6 +50,8 @@ export function takeDeeds(): number[][] {
   return out;
 }
 /** The ride on screen hears the start here. */
+let onGift: ((g: Gift) => void) | null = null;
+export const hearGift = (f: typeof onGift): void => void (onGift = f);
 export const hearGo = (f: (() => void) | null): void => void (onGo = f);
 
 /* Positions come ten times a second and are drawn sixty: each rider is shown a moment late, between two known spots. */
@@ -173,6 +175,9 @@ export function join(code: string, who: typeof HI): void {
       if (now.sky?.time !== sky.time || now.sky.rain !== sky.rain || now.sky.density !== sky.density) say({ sky });
     } else if (m.t === "e") {
       if (isDeed(m.e) && deeds.length < 60) deeds.push(m.e);
+    } else if (m.t === "gift") {
+      const gift = cleanGift(m.gift);
+      if (gift) onGift?.(gift);
     } else if (m.t === "go") {
       for (const key of tracks.keys()) if (key[0] === "b") tracks.delete(key);
       onGo?.();
@@ -212,6 +217,11 @@ export async function open(setup: Setup, who: typeof HI): Promise<void> {
 const send = (what: unknown) => {
   if (socket?.readyState === 1) socket.send(JSON.stringify(what));
 };
+/** From the owner's console to one rider in this room. The server checks who is asking. "out" is a membership for someone not signed in with Google. */
+export async function sendGift(code: string, to: number, gift: Gift): Promise<"sent" | "out" | "failed"> {
+  const res = await fetch("/api/room", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, to, gift }) }).catch(() => null);
+  return res?.ok ? "sent" : res?.status === 409 ? "out" : "failed";
+}
 export const setRoom = (setup: Setup): void => send({ t: "set", setup });
 export const startRoom = (): void => send({ t: "go" });
 export const tellDone = (time: number): void => send({ t: "done", time: Math.round(time * 1000) / 1000 });

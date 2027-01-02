@@ -33,8 +33,8 @@ export function createMotionBlur(T: Three, renderer: THREE.WebGLRenderer) {
         if (amount < 0.0015) { gl_FragColor = texture2D(shot, vUv); return; }
         float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         vec3 sum = vec3(0.0);
-        for (int i = 0; i < 8; i++) sum += texture2D(shot, vUv - away * amount * ((float(i) + jitter) / 8.0)).rgb;
-        gl_FragColor = vec4(sum / 8.0, 1.0);
+        for (int i = 0; i < 5; i++) sum += texture2D(shot, vUv - away * amount * ((float(i) + jitter) / 5.0)).rgb;
+        gl_FragColor = vec4(sum / 5.0, 1.0);
       }`,
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), mat);

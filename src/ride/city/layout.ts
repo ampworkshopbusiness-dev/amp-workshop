@@ -5,8 +5,8 @@
  * streamer and the road checks all read the same rules from here, so collision shapes,
  * visible meshes and map lines cannot drift apart.
  *
- * Footprint: 24 x 24 blocks of 64 m, street lines from -768 m to +768 m, a fence at
- * +/-FENCE and a non-playable backdrop behind it. The look is downtown San Jose after dark:
+ * Footprint: 24 x 24 blocks of 64 m, street lines from -768 m to +768 m, then
+ * hills and cliffs to ride and walk in (`hills.ts`). The look is downtown San Jose after dark:
  * palm-lined avenues, light-rail tracks and plazas under neon towers.
  *
  * - Streets are ROAD_HALF * 2 wide with a bike lane each side. There are no freeways.
@@ -16,6 +16,7 @@
  *   street segments are closed, four rounded corners, Maple Crescent, Southbank Diagonal.
  * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m).
  */
+import { HILLS_TO, cliffAt, hillHeight, hillTrees, outBy, pathGap } from "./hills";
 import type { Seat } from "../benches";
 import type { TimeOfDay } from "../../config/rooms";
 import type * as THREE from "three";
@@ -44,9 +45,8 @@ export const SUBURB = 2;
 const IN = 5;
 /** Street grid lines, metres: 64 m apart, centre line at 0. */
 export const CITY_LINES: number[] = Array.from({ length: GRID_N }, (_, i) => GRID_MIN + i * CHUNK_SIZE);
-/** Reachable limits: the perimeter fence sits at FENCE, just outside the outer street. */
+/** Where the streets end and the hills in `hills.ts` begin. */
 export const CITY_BOUND = 780;
-export const FENCE = 784;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const smooth = (t: number) => {
@@ -403,7 +403,7 @@ export function terrainHeight(x: number, z: number): number {
     const r = Math.hypot((x - h.cx) / h.rad, (z - h.cz) / h.rad);
     if (r < 1) y += h.h * smooth(1 - r);
   }
-  return y;
+  return y + hillHeight(x, z);
 }
 
 /* ------------------------------------------------------------------ street tunnels */
@@ -1117,7 +1117,7 @@ export function inRampPad(x: number, z: number, pad = 2): boolean {
 }
 
 export function outOfBounds(x: number, z: number): boolean {
-  return Math.abs(x) > CITY_BOUND || Math.abs(z) > CITY_BOUND;
+  return cliffAt(x, z) > 0.5;
 }
 
 /** True where the tunnel's roof is a plaza in place of a street. */
@@ -1128,6 +1128,7 @@ function plazaOverAt(hit: UnderpassHit): boolean {
 
 /** Ground-level surface at (x, z), before choosing a layer. */
 function baseSurface(x: number, z: number): SurfaceKind {
+  if (outBy(x, z) > 0) return pathGap(x, z) < 0 ? "dirt" : "grass";
   const dip = underpassAt(x, z, 0);
   if (dip && !dip.covered) return tunnelWalkAt(x, z) ? "walk" : "road";
   if (lotAt(x, z)) return "dirt";
@@ -2097,6 +2098,7 @@ function ensureObstacles(): Obstacle[] {
       for (const rk of plan.rocks) addObstacle(rk.x, rk.z, 0.42 * rk.scale, "prop", 0.7 * rk.scale);
     }
   }
+  for (const t of hillTrees()) addObstacle(t.x, t.z, 0.34 * t.scale, "tree", 3.2 * t.scale);
   for (const t of PLAZA_PALMS) addObstacle(t.x, t.z, 0.3, "tree", 4);
   for (const t of streetPalms()) addObstacle(t.x, t.z, 0.28, "tree", 4);
   for (const u of UNDERPASSES)
@@ -2209,7 +2211,7 @@ export interface FreeWorld {
   collides(x: number, z: number, radius: number, hintY?: number): boolean;
   /** True when (x, z) is in water (always false in revision 2). */
   inWater(x: number, z: number, hintY?: number): boolean;
-  /** True when (x, z) is outside the fence. */
+  /** True when (x, z) is up the cliffs round the map. */
   outOfBounds(x: number, z: number): boolean;
   /** True in a covered tunnel, where the camera has to stay under the roof. */
   inTunnel?(x: number, z: number, y: number): boolean;
@@ -2231,6 +2233,8 @@ export interface FreeWorld {
   glows?: { x: number; y: number; z: number; color: number; size: number }[];
   /** How loud the surf is here, 0 to 1. */
   roar?(z?: number): number;
+  /** The wave breaking on the beach: a number that goes up by one with each, and how close the water is, 0 to 1. */
+  breaker?(x: number, z: number): { wave: number; near: number };
   /** Water thrown up where a bike goes in, at (x, z). `power` is 0 to 1. */
   splash?(x: number, z: number, power?: number): void;
   /** Height of the water surface, where a world has rideable water. */
@@ -2263,6 +2267,8 @@ export interface FreeWorld {
   trafficNear(x: number, z: number, r: number): TrafficNear[];
   /** Scale the moving population 0..1: actors in front of the player are never hidden. */
   setTrafficDensity(scale: number): void;
+  /** Brings up to `n` cars from elsewhere to the road round (x, z). Returns how many came. */
+  bringTraffic?(x: number, z: number, n: number): number;
   /** Riding together. The other people here: cars keep near them too, and aircraft circle `lead`, the host. */
   crowd?(others: { x: number; y: number; z: number }[], lead: { x: number; y: number; z: number } | null): void;
   /** What everything that moves is doing, in whole numbers, for the other pages in the room. */
@@ -2358,7 +2364,7 @@ export function minimapData(): MinimapData {
     lots: DIRT_LOTS.map((l) => ({ x1: l.x1, z1: l.z1, x2: l.x2, z2: l.z2 })),
     mounds: DIRT_LOTS.flatMap((l) => l.mounds.map((m) => ({ ...m }))),
     water: { x1: 0, z1: 0, x2: 0, z2: 0 },
-    bounds: { x1: -CITY_BOUND, z1: -CITY_BOUND, x2: CITY_BOUND, z2: CITY_BOUND },
+    bounds: { x1: -HILLS_TO, z1: -HILLS_TO, x2: HILLS_TO, z2: HILLS_TO },
     ramps,
     decks: DECKS.filter((d) => !isRamp(d.id)).flatMap(deckLines),
     slips: DECKS.filter((d) => isRamp(d.id)).flatMap(deckLines),

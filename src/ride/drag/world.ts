@@ -9,6 +9,7 @@ import { landscape, solid } from "../terrain";
 import { copy } from "../../data/copy";
 import { createCoastTrails } from "./trails";
 import { cliffHeight, cliffTrail, createLand, TILE, TRAIL, WALL } from "./land";
+import { createCoastTraffic } from "./traffic";
 import { createCoastTowns } from "./coastTown";
 import { createOverlooks, onOverlook } from "./overlooks";
 import { createRivers, fallRocks, farCliffs, inRiver, RIVER_HALF, RIVERS } from "./river";
@@ -760,6 +761,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     return y;
   };
   const groundAt = (x: number, z: number): number => lifted(planAt(x - bend(z), z), z);
+  const traffic = createCoastTraffic(T, root, towns.kit, groundAt);
   const rivers = createRivers(T, root, { small, edge: E, beachAt: OUT + E, sea: SEA, rock: stackMat, rand, own, paint, planAt });
   blockers.push(...rivers.solids);
   const paths = createCoastTrails(T, root, { small, edge: E, ground: groundAt, own, paint });
@@ -776,7 +778,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     spawn: START,
     activeChunks: 1,
     totalChunks: 1,
-    trafficCounts: { cyclists: 0, cars: 0 },
+    trafficCounts: { cyclists: 0, cars: traffic.cars.length },
     roadHalf: HALF_WIDTH,
     bounds,
     ramps: [],
@@ -790,12 +792,14 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       splash.step(now);
       ocean.step(x, z, now, OUT + E + 20, waves.span(z));
       if (!sunk) scenery.step(x, z, now), towns.step(z), rivers.step(z, now);
+      traffic.step(x, z, now, sunk);
       fish.step(now, eye ? eye.x : x, eye ? eye.y : SEA, eye ? eye.z : z, sunk);
     },
     splash: (x, z, power) => splash.splash(x, z, power),
     waterTop: SEA,
     waterAt: (x, z) => SEA + waves.up(x - bend(z) - OUT - E - 20, z, ocean.uniforms.seaClock.value),
     setUnderwater: (on: boolean) => setWet(on),
+    breaker: (x, z) => ({ wave: waves.wave(), near: 1 / (1 + (Math.max(0, OUT + SHORE_X + bend(z) - x - 6) / 34) ** 1.7) }),
     roar: (z = 0) => Math.min(1, waves.roar() + 0.8 * rivers.roar(z)),
     collides: (x, z, r) => towns.hit(x, z, r),
     roofAt: (x, z) => towns.roofAt(x, z),
@@ -816,8 +820,14 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       brushNear(x, z, 0, (b) => (k = Math.max(k, 1.25 - Math.hypot(b.x - x, b.z - z) / b.r)));
       return Math.min(1, k);
     },
-    trafficNear: () => [],
-    setTrafficDensity: () => {},
+    trafficNear: traffic.near,
+    setTrafficDensity: traffic.setDensity,
+    bringTraffic: traffic.bring,
+    ram: (id, _x, _z, _dx, _dz, _speed, roll = 0) => traffic.ram(id, roll),
+    beam: traffic.beam,
+    crowd: traffic.crowd,
+    share: traffic.share,
+    follow: traffic.follow,
     setDaylight,
     districtAt: () => "Drag strip",
     dispose() {

@@ -154,6 +154,7 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
     m.renderOrder = -9;
     m.frustumCulled = false;
     m.name = "sunlight-clouds";
+    m.userData.cost = "sky";
     return m;
   };
   const sky = dome(false);

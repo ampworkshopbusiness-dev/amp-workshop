@@ -78,6 +78,11 @@ export function earnPrints(what: "road" | "laps" | "drag", day = today()): numbe
   if (paid) write({ ...s, have: s.have + paid, day, today: had + paid });
   return paid;
 }
+/** Blueprints someone gave. The day's limit is for riding, so it does not count here. */
+export function keepPrints(n: number): void {
+  const s = read();
+  write({ ...s, have: s.have + n });
+}
 /** A full week of dailies, paid on every seventh day in a row. */
 export function streakPrints(streak: number, day = today()): number {
   const s = read();

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { GONE_MS, KEEP_MS, type LiveMove, type LivePing, type LiveView, type LiveVisitor } from "../../src/config/live";
-import { COUNTDOWN, ROOM_MAX, areBots, cleanBuild, cleanGear, cleanName, cleanSetup, isDeed, isPose, isShared, type Player, type RoomState, type Setup } from "../../src/config/rooms";
+import { COUNTDOWN, ROOM_MAX, areBots, cleanBuild, cleanGear, cleanGift, cleanName, cleanSetup, isDeed, isPose, isShared, type Player, type RoomState, type Setup } from "../../src/config/rooms";
 
 /** What a rider's connection remembers, so a room can sleep between messages without losing anyone. */
 interface Seat {
@@ -11,6 +11,8 @@ interface Seat {
   time: number | null;
   /** Said hello, so the others can see them. */
   in: boolean;
+  /** Their Google account as a one-way key, or nothing. Never sent to a page. */
+  who: string;
 }
 
 /** More messages a second than any honest page sends. */
@@ -45,6 +47,20 @@ export class Room extends DurableObject {
   }
 
   async fetch(request: Request): Promise<Response> {
+    /* Only /api/room asks for these two, after it has checked who is asking. */
+    if (request.method === "POST" && new URL(request.url).pathname === "/who") {
+      const ask = (await request.json().catch(() => null)) as { to?: unknown } | null;
+      const to = this.seats().find(([, s]) => s.in && s.id === ask?.to);
+      return to ? Response.json({ who: to[1].who ?? "" }) : new Response(null, { status: 404 });
+    }
+    if (request.method === "POST" && new URL(request.url).pathname === "/gift") {
+      const ask = (await request.json().catch(() => null)) as { to?: unknown; gift?: unknown } | null;
+      const gift = cleanGift(ask?.gift);
+      const to = this.seats().find(([, s]) => s.in && s.id === ask?.to);
+      if (!gift || !to) return new Response(null, { status: 404 });
+      this.send(to[0], { t: "gift", gift });
+      return new Response(null, { status: 204 });
+    }
     if (request.method === "POST") {
       if (await this.ctx.storage.get("setup")) return new Response(null, { status: 409 });
       const setup = cleanSetup(await request.json().catch(() => null));
@@ -69,7 +85,7 @@ export class Room extends DurableObject {
     this.ctx.acceptWebSocket(theirs);
     /* Seated before anything else can run, so two riders never share a number. */
     const id = 1 + Math.max(0, ...this.seats().map(([, s]) => s?.id ?? 0));
-    theirs.serializeAttachment({ id, name: "", gear: 0, build: "", time: null, in: false } satisfies Seat);
+    theirs.serializeAttachment({ id, name: "", gear: 0, build: "", time: null, in: false, who: request.headers.get("x-rider") ?? "" } satisfies Seat);
     return new Response(null, { status: 101, webSocket: mine });
   }
 

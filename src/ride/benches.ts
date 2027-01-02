@@ -74,7 +74,7 @@ export function createBikeGlow(T: Three, bike: THREE.Object3D, color: THREE.Colo
       });
       lit = [...found];
     }
-    for (const m of lit) m.emissive.copy(tint).multiplyScalar(on ? 0.05 + pulse * 0.06 : 0);
+    for (const m of lit) m.emissive.copy(tint).multiplyScalar(on ? 0.02 + pulse * 0.025 : 0);
     if (!on) lit = [];
   };
 }

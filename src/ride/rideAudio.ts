@@ -698,7 +698,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     },
     foot: {
       step(ground, pace) {
-        const v = 0.45 + 0.55 * clamp(pace / 6.4, 0, 1);
+        const v = 0.45 + 0.55 * clamp(pace / 5, 0, 1);
         scuff(ground, v * vary(0.8, 1.1), 0);
         /* The toolbag shifts on the back now and then. */
         if (pace > 3 && Math.random() < 0.3) rattle(0.05 * v, 0.05);

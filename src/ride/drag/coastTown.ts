@@ -308,6 +308,7 @@ export function createCoastTowns(T: Three, root: THREE.Object3D, o: { high: bool
       }),
     /** The parking strip and the sidewalk, on the straight plan. */
     paved: (x: number, z: number): boolean => x < 0 && x > -FRONT && Math.abs(z - TOWNS[0].z) < HALF,
+    kit,
     setNight(on: boolean) {
       shops.setNight(on);
       kit.setNight(on);

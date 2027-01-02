@@ -528,7 +528,7 @@ export function createCarKit(
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.renderOrder = order;
-      if (!still) mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      if (!still) (mesh.instanceMatrix.setUsage(T.DynamicDrawUsage), (mesh.userData.cost = "traffic"));
       if (colored) mesh.setColorAt(0, HEAD);
       parent.add(mesh);
       return mesh;

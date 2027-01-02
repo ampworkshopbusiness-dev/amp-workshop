@@ -21,6 +21,7 @@ export interface Shown {
 /** Friends, challengers and the mountain riders: any number of bikes that come and go, each with a name over it. */
 export function createRiders(T: Three, scene: THREE.Scene) {
   const root = new T.Group();
+  root.userData.cost = "riders";
   scene.add(root);
   interface One {
     fleet: BikeFleet;
@@ -57,6 +58,21 @@ export function createRiders(T: Three, scene: THREE.Scene) {
     root.add(tag);
     return tag;
   };
+  /* A friend can turn up on any map at any time. Drawn once behind the loading screen, hidden after, so
+     the graphics card already knows what their bike and name are made of. */
+  const dummy = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(), new T.Vector3()]);
+  dummy.computeVertexNormals();
+  dummy.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(9), 3));
+  dummy.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(6), 2));
+  const known: THREE.Object3D[] = [label(" ", "#fff")];
+  const map = (known[0] as THREE.Sprite).material.map;
+  for (const mat of [new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), new T.MeshLambertMaterial({ map, side: T.DoubleSide })]) known.push(new T.InstancedMesh(dummy, mat, 1));
+  for (const o of known) {
+    o.visible = false;
+    root.add(o);
+  }
+  let riding = false;
+  let line: Promise<unknown> = Promise.resolve();
   const drop = (key: string, o: One) => {
     o.fleet.dispose();
     root.remove(o.tag);
@@ -76,7 +92,8 @@ export function createRiders(T: Three, scene: THREE.Scene) {
       for (const s of list) {
         let o = all.get(s.key);
         if (!o) {
-          const fleet = createBikeFleet(T, root, [{ choices: s.choices, paint: s.paint }], 1);
+          const fleet = createBikeFleet(T, root, [{ choices: s.choices, paint: s.paint }], 1, undefined, { gentle: () => riding, after: line });
+          line = fleet.ready;
           fleet.dim(shade);
           all.set(s.key, (o = { fleet, tag: label(s.name, s.color), spin: 0, was: 0, name: s.name, from: s.choices }));
         }
@@ -107,12 +124,19 @@ export function createRiders(T: Three, scene: THREE.Scene) {
     },
     /** Settles once every bike shown so far is built. */
     ready: (): Promise<unknown> => Promise.all([...all.values()].map((o) => o.fleet.ready)),
+    /** The ride has begun: bikes from here on are built a little each frame. */
+    calm(): void {
+      riding = true;
+    },
     dim(k: number): void {
       shade = k;
       for (const o of all.values()) o.fleet.dim(k);
     },
     dispose(): void {
       for (const [key, o] of [...all]) drop(key, o);
+      dummy.dispose();
+      for (const o of known) ((o as THREE.Mesh).material as THREE.Material).dispose();
+      map?.dispose();
       scene.remove(root);
     },
   };

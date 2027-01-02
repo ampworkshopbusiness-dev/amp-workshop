@@ -93,6 +93,8 @@ of merged `main`, never from a feature branch.
   Write on the ride display with `say`, `flag` and `showIf` (`src/ride/hud.ts`), never `textContent`: the `:has()` style
   rules make a swapped number restyle the whole page. Never build a bike mid-ride; hide it and keep it.
   One material used by both a single mesh and an `InstancedMesh` is set up again every frame; `src/ride/steady.ts` sorts out the shadows, the rest is yours.
+- **Numbers that change while riding never go in `useState` in `RideYourSetup.tsx`.** That redraws the whole screen and is felt as lag.
+  Put them in a `createNow` and show them with `<Now>` (`src/ride/now.tsx`). A bike that joins mid-ride is built a little each frame (`Pace` in `npcBikes.ts`).
 - **Sound stops when nobody is looking** (`src/lib/away.ts`). Any new `AudioContext` has to listen to it.
 - **A room shows everyone one world.** The host's page runs the streets and sends them (`share` / `follow` on the world, `tellPlace` in
   `src/ride/live.ts`); a hit is sent as a deed (`tellDeed`) and done again on the other pages. Anything new that moves or breaks on a
@@ -106,6 +108,13 @@ of merged `main`, never from a feature branch.
 - **The coast is closed at both ends** by a river and a cliff (`src/ride/drag/river.ts`). The only way past is to swim. Trees there are one
   stretch laid again and again, so a new building beside the road needs clear ground (`CLEAR` in `src/ride/drag/land.ts`).
   Inland both the coast and the mountain end in rock walls (`WALL` in `land.ts`, `rim` in `src/ride/mountain/layout.ts`). Footpaths go between them.
+- **The city ends in hills and cliffs** (`src/ride/city/hills.ts`), with no fence. Its heights are read off the same squares that `freeRoam.ts` draws;
+  change one and the bike sinks. Deer, squirrels and birds (`src/ride/wildlife.ts`) are moved about from a fixed set, so never add one mid-ride.
+- **Free ride always has a little traffic** on the city, the mountain and the coast (`src/ride/drag/traffic.ts`). A drag race clears the coast road first.
+- **The owner's console** (`src/ride/console.ts`, `/` in a ride) opens only with the dev password. Gifts to other riders go through `PUT /api/room`, never
+  from page to page, and what can be given is in `src/ride/gifts.ts` and `cleanGift`. A gifted membership (`functions/gifts.ts`) is a date on a Google account:
+  it opens guides and looks, has no discount, and never touches Stripe or the stamp card. Anything new that draws in a ride gets a `userData.cost` so `/debug` can name it.
+- **Each detail level has a frame goal** (`FPS_GOALS` in `src/ride/detail.ts`): 150 low, 120 medium, 90 high, 60 ultra.
 - **Slow pictures never slow the bike.** `tick` rides lost time in steps of 50 ms and draws the last one, so every change in `frame` goes by `dt`.
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.
