@@ -48,6 +48,7 @@ import { createChargeFx, createDamage } from "./damage";
 import { createLightning } from "./lightning";
 import { createRain } from "./rain";
 import { blow } from "./trees";
+import { createLensSplats } from "./lensSplats";
 import { createTireSpray } from "./tireSpray";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
@@ -189,6 +190,7 @@ import { LoadingScreen } from "./LoadingScreen";
 import { createLampShadows } from "./lampShadows";
 import { steadyMaterials } from "./steady";
 import { AFTER_DARK, createSunlight, lowSun } from "./sunlight";
+import { createRoadMarks, newSway, roughAt, stepSway } from "./bumps";
 import { createGlare } from "./glare";
 import { createClouds } from "./clouds";
 import { createFinish } from "./finish";
@@ -1620,131 +1622,17 @@ function Ride({
           p.mesh.quaternion.copy(camera.quaternion);
         }
       };
-      /* ---- first-person lens splatter. Drops and mud blobs land on the screen and stay for some
-         seconds before they dry away, so a splash through the sea or the dirt leaves its mark. */
-      const splats: { x: number; y: number; r: number; kind: "water" | "mud" | "sand"; life: number; max: number; seed: number; run: number }[] = [];
-      const SPLAT_MAX = 170;
+      /* ---- first-person lens splatter: a splash or a dirt trail leaves its mark on the view for some seconds. */
+      const lens = createLensSplats();
       const addSplat = (ground: string, n = 1) => {
-        if (!splatRef.current || prefersStill()) return;
-        const kind = ground === "water" ? "water" : ground === "dirt" ? (Math.random() < 0.5 ? "mud" : "sand") : ground === "grass" ? "mud" : null;
-        if (!kind || n <= 0) return;
-        for (let i = 0; i < n; i++) {
-          if (splats.length >= SPLAT_MAX) splats.shift();
-          splats.push({
-            /* Mostly on the lower half and the corners, where the wheels throw it from. */
-            x: Math.random(),
-            y: Math.random() ** 0.7 * 0.96,
-            r: kind === "water" ? 6 + Math.random() * 17 : 5 + Math.random() * 13,
-            kind,
-            life: 0,
-            max: kind === "water" ? 5 + Math.random() * 5 : 8 + Math.random() * 6,
-            seed: Math.random() * 6.283,
-            run: kind === "water" ? 0.006 + Math.random() * 0.012 : Math.random() * 0.002,
-          });
-        }
+        if (splatRef.current && !prefersStill()) lens.add(ground, n);
       };
-      /** Redraws the lens once a frame while splats are on it. */
       const paintSplats = (dt: number) => {
-        const cv = splatRef.current;
-        const g2 = cv?.getContext("2d");
-        if (!cv || !g2) return;
-        const show = cameraRef.current === "first" && !prefersStill();
-        if (!show || !splats.length) {
-          if (cv.dataset.on !== "0") {
-            splats.length = 0;
-            g2.clearRect(0, 0, cv.width, cv.height);
-            cv.dataset.on = "0";
-          }
-          return;
-        }
-        cv.dataset.on = "1";
-        const w = cv.width;
-        const h = cv.height;
-        if (w < 2 || h < 2) return;
-        g2.clearRect(0, 0, w, h);
-        const step = Number.isFinite(dt) ? Math.min(0.1, dt) : 0;
-        const unit = Math.min(w, h) / 900;
-        for (let i = splats.length - 1; i >= 0; i--) {
-          const p0 = splats[i];
-          /* At speed the wind strips the screen: the faster the ride, the faster the marks fly off. */
-          const spd = mphOf(state.speedMps);
-          const blow = spd > 55 ? 1 + (spd - 55) / 9 : 1;
-          p0.life += step * blow;
-          if (p0.life >= p0.max) {
-            splats.splice(i, 1);
-            continue;
-          }
-          p0.y += p0.run * step;
-          const age = p0.life / p0.max;
-          /* It holds full strength for most of its life, then dries. */
-          const fade = age < 0.72 ? 1 : 1 - (age - 0.72) / 0.28;
-          const r = Math.max(1.5, p0.r * unit) * (p0.kind === "water" ? 1 - 0.22 * age : 1 - 0.08 * age);
-          const cx = p0.x * w;
-          const cy = p0.y * h;
-          g2.save();
-          g2.globalAlpha = fade;
-          if (p0.kind === "water") {
-            /* A clear bead of water: bright rim, soft middle, and a little drip below it. */
-            const bead = g2.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
-            bead.addColorStop(0, "rgba(255,255,255,0.5)");
-            bead.addColorStop(0.55, "rgba(205,235,248,0.34)");
-            bead.addColorStop(0.86, "rgba(170,220,240,0.64)");
-            bead.addColorStop(1, "rgba(210,240,250,0)");
-            g2.fillStyle = bead;
-            g2.beginPath();
-            g2.arc(cx, cy, r, 0, 6.283);
-            g2.fill();
-            g2.fillStyle = "rgba(255,255,255,0.78)";
-            g2.beginPath();
-            g2.arc(cx - r * 0.32, cy - r * 0.34, r * 0.2, 0, 6.283);
-            g2.fill();
-            if (p0.r > 12) {
-              g2.strokeStyle = "rgba(205,235,248,0.32)";
-              g2.lineWidth = Math.max(1, r * 0.2);
-              g2.lineCap = "round";
-              g2.beginPath();
-              g2.moveTo(cx, cy + r * 0.6);
-              g2.lineTo(cx + Math.sin(p0.seed) * r * 0.3, cy + r * 0.6 + r * (0.9 + age * 2.2));
-              g2.stroke();
-            }
-          } else {
-            /* Mud or sand: an uneven blob with loose drops thrown round it. */
-            const cols = p0.kind === "sand" ? ["#d6bd8f", "#bfa172", "#a88a5d"] : ["#8a6a44", "#6f5233", "#5b4329"];
-            g2.fillStyle = cols[Math.floor(p0.seed * 10) % 3];
-            g2.beginPath();
-            const rays = 9;
-            for (let j = 0; j <= rays; j++) {
-              const a = (j / rays) * 6.283;
-              const rr = r * (0.62 + 0.5 * Math.abs(Math.sin(a * 2 + p0.seed)) + (j % 3 === 0 ? 0.45 : 0));
-              const px = cx + Math.cos(a) * rr;
-              const py = cy + Math.sin(a) * rr * 0.85;
-              if (j) g2.lineTo(px, py);
-              else g2.moveTo(px, py);
-            }
-            g2.closePath();
-            g2.fill();
-            g2.globalAlpha = fade * 0.85;
-            for (let j = 0; j < 4; j++) {
-              const a = p0.seed + j * 1.7;
-              const d = r * (1.2 + j * 0.22);
-              g2.beginPath();
-              g2.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, Math.max(1, r * (0.14 + (j % 2) * 0.08)), 0, 6.283);
-              g2.fill();
-            }
-            /* Grit in it, light and dark. */
-            for (let j = 0; j < 6; j++) {
-              const a = p0.seed * 3 + j * 2.4;
-              const d = r * (0.12 + j * 0.09);
-              g2.fillStyle = j % 2 ? "rgba(255,232,184,0.35)" : "rgba(45,32,19,0.3)";
-              g2.beginPath();
-              g2.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.85, Math.max(0.7, r * 0.07), 0, 6.283);
-              g2.fill();
-            }
-          }
-          g2.restore();
-        }
+        /* At speed the wind strips it off. */
+        const mph = mphOf(state.speedMps);
+        lens.draw(splatRef.current, dt, cameraRef.current === "first" && !prefersStill(), mph > 55 ? 1 + (mph - 55) / 9 : 1);
       };
-            let safe = { x: world.spawn.x, z: world.spawn.z, yaw: world.spawn.yaw };
+      let safe = { x: world.spawn.x, z: world.spawn.z, yaw: world.spawn.yaw };
       let safeHintY = 0.5;
       let safeClock = 0;
       let wheelSpin = 0;
@@ -1781,7 +1669,6 @@ function Ride({
       let lastSpeed = 0;
       let lastVy = 0;
       let pull = 0;
-      let bumpClock = 0;
       let puffClock = 0;
       let burnoutNow = false;
       /** A burnout away from any start line, still going. */
@@ -1836,6 +1723,13 @@ function Ride({
       let towWant = 0;
       /* Knocks for the camera, and moments the ride runs slower than the clock. */
       let jolt = 0;
+      /* Public roads have potholes and patches. The race tracks are looked after. */
+      const roadMarks = inTown || isClimb || isDrag ? createRoadMarks(T, scene, { heightAt: (x, z, y) => world.heightAt(x, z, y), isRoad: (x, z, y) => world.surfaceAt(x, z, y) === "road" }) : null;
+      roadMarks?.step(world.spawn.x, world.heightAt(world.spawn.x, world.spawn.z) + 0.6, world.spawn.z);
+      /* How the rider's head and the chase camera ride over what the wheels hit. */
+      const [heave, nod, rock] = [newSway(), newSway(), newSway()];
+      let [lastX, lastZ] = [0, 0];
+      let knock = 0;
       let slowFor = 0;
       let slowTo = 1;
       const slow = (secs: number, to: number) => {
@@ -1935,9 +1829,9 @@ function Ride({
         dimBikes(day ? 1 : AFTER_DARK);
         if (isClimb) carryLight(!day);
         /* After dark the moon only takes the edge off: the city lights do the rest, and on the mountain the headlamp does. */
-        hemi.intensity = day ? (wet ? 1.5 : (dawn ? 0.95 : low ? 0.75 : 1.35) * (low && isClimb ? 1.7 : 1)) : inTown ? 0.36 : isClimb ? 0.17 : 1.5;
-        sun.intensity = day ? (wet ? 0.9 : dawn ? 1.9 : low ? 1.6 : 3.2) : inTown ? 0.5 : isClimb ? 0.24 : 1.85;
-        sun.color.setHex(day ? (wet ? 0xdfe7ee : dawn ? 0xffcfaa : low ? 0xffa875 : 0xfff0d9) : inTown || isClimb ? 0x9db4ff : 0xffffff);
+        hemi.intensity = day ? (wet ? 1.5 : (dawn ? 0.9 : low ? 0.75 : 1.25) * (isClimb ? (low ? 2.5 : 1.35) : 1)) : inTown ? 0.36 : isClimb ? 0.17 : 1.5;
+        sun.intensity = day ? (wet ? 0.9 : dawn ? 2.6 : low ? 2.6 : 3.5) : inTown ? 0.5 : isClimb ? 0.24 : 1.85;
+        sun.color.setHex(day ? (wet ? 0xdfe7ee : dawn ? 0xffc48f : low ? 0xff9a5c : 0xfff0d9) : inTown || isClimb ? 0x9db4ff : 0xffffff);
         scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
         scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
         world.setDaylight(time, wet);
@@ -2109,12 +2003,7 @@ function Ride({
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
-        const sc = splatRef.current;
-        if (sc) {
-          const fine = Math.min(window.devicePixelRatio || 1, 2);
-          sc.width = Math.max(2, Math.round(w * fine));
-          sc.height = Math.max(2, Math.round(h * fine));
-        }
+        lens.fit(splatRef.current);
       };
       window.addEventListener("resize", onResize);
       /* Opened straight from a link, the page can still be settling when the size is first read.
@@ -4972,6 +4861,30 @@ function Ride({
            rotates about the rear axle pivot, so lift and shift the root to keep the
            front wheel planted on the road. */
         const feel = specNow.suspension;
+        /* What each wheel is standing on. The whole way since the last picture is looked at, so a fast bike still finds the holes. */
+        const offRoad = surface !== "road" && surface !== "walk";
+        const moved = Math.hypot(next.x - lastX, next.z - lastZ);
+        const contact = vert.grounded && !(perch && perchAt(perch, next.x, next.z)) ? Math.min(1, s / (offRoad ? 5 : 7)) : 0;
+        const wheelOn = (ahead: number) => {
+          let most = 0;
+          for (let k = 0; k < 4; k++) {
+            const back = ahead - Math.min(moved, 8) * (k / 4);
+            const y = roughAt(next.x + fx * back, next.z + fz * back, offRoad, !!roadMarks);
+            if (Math.abs(y) > Math.abs(most)) most = y;
+          }
+          return most * contact;
+        };
+        const bumpF = wheeliePitch < 0.04 ? wheelOn(WHEELBASE - REAR_ABS) : 0;
+        const bumpR = stoppiePitch < 0.04 ? wheelOn(-REAR_ABS) : 0;
+        [lastX, lastZ] = [next.x, next.z];
+        /* A pothole is a knock as well as a dip: the fork jumps, the view kicks and it thuds. */
+        knock *= Math.exp(-dt * 14);
+        if (!offRoad && bumpF < -0.045 && knock < 0.6) {
+          knock = 5;
+          jolt = Math.max(jolt, 0.1 + 0.08 * Math.min(1, s / 20));
+          audio.landing(0.25);
+        }
+        testNotes.bump = `${bumpF.toFixed(3)},${bumpR.toFixed(3)}`;
         let sinkF = 0;
         let sinkR = 0;
         if (feel && dt > 0) {
@@ -4985,14 +4898,10 @@ function Ride({
             audio.landing(Math.min(1, noseHigh * 1.3));
             noseHigh = 0;
           }
-          /* The ground is never smooth: a steady chatter on pavement, a real workout on dirt. */
-          bumpClock += dt * Math.min(s, 26);
-          const rough = (surface === "road" ? 0.05 : 0.2) * Math.min(1, s / 9);
-          const bump = (at: number) => rough * (Math.sin(at * 1.7) * 0.6 + Math.sin(at * 4.3 + 1) * 0.4);
           const onF = vert.grounded && wheeliePitch < 0.04 && stoppiePitch < 1;
           const onR = vert.grounded && stoppiePitch < 0.04;
-          fork = stepShock(fork, onF ? 0.26 + bump(bumpClock) + Math.max(0, -pull) * 0.95 - Math.max(0, pull) * 0.3 + stoppieAngle * 0.4 : 0, onF ? hit + noseHit : 0, feel, dt);
-          shock = stepShock(shock, onR ? 0.26 + bump(bumpClock - 1.27) + Math.max(0, pull) * 0.9 - Math.max(0, -pull) * 0.24 + wheelieAngle * 0.6 : 0, onR ? hit : 0, feel, dt);
+          fork = stepShock(fork, onF ? 0.26 + bumpF * 4.2 + Math.max(0, -pull) * 0.95 - Math.max(0, pull) * 0.3 + stoppieAngle * 0.4 : 0, onF ? hit + noseHit + knock : 0, feel, dt);
+          shock = stepShock(shock, onR ? 0.26 + bumpR * 4.2 + Math.max(0, pull) * 0.9 - Math.max(0, -pull) * 0.24 + wheelieAngle * 0.6 : 0, onR ? hit + knock * 0.6 : 0, feel, dt);
           if (built.setSuspension(fork.x * feel.front, shock.x * feel.rear)) {
             sinkF = fork.x * feel.front * 0.905;
             sinkR = shock.x * feel.rear;
@@ -5005,12 +4914,12 @@ function Ride({
         const stBack = WHEELBASE * (1 - Math.cos(stoppieAngle));
         bikeRoot.position.set(
           next.x - fx * (REAR_ABS + stBack),
-          vert.y + 0.02 + stLift - sinkR,
+          vert.y + 0.02 + stLift - sinkR + bumpR * 0.7,
           next.z - fz * (REAR_ABS + stBack),
         );
         bikeRoot.rotation.set(0, -next.yaw, 0);
         pitchNode.rotation.x =
-          wheelieLook(wheelieAngle) - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF, WHEELBASE);
+          wheelieLook(wheelieAngle) - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF + (bumpF - bumpR) * 0.7, WHEELBASE);
         const inside = -laid.dir || peg.dir || -Math.sign(next.leanRad) || 1;
         crankTurn += ((inside < 0 && (peg.dig > 0.14 || Math.abs(next.leanRad) > 0.45) ? 1 : 0) - crankTurn) * Math.min(1, dt * 9);
         built.setPeg(crankTurn);
@@ -5027,7 +4936,9 @@ function Ride({
           /* Past the touch the bike rides up on its peg instead of sinking into the road. */
           tilt.position.y = -WHEEL_R + TIRE_LIFT * (1 - Math.cos(lean)) + Math.max(0, -pegGap(Math.abs(lean), out, up));
         }
-        tilt.rotation.z = lean;
+        /* Loose ground rocks the bike from side to side too. */
+        const sideways = offRoad && !still ? roughAt(next.x * 0.8 + 40, next.z * 0.8, true, false) * contact * 0.55 : 0;
+        tilt.rotation.z = lean + sideways;
         tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
@@ -5134,6 +5045,7 @@ function Ride({
         const day = sb.time !== "night";
         const wet = rainRef.current;
         if (sb.time !== appliedTime || wet !== appliedRain) applySky(sb.time, wet);
+        roadMarks?.step(next.x, vert.y + 0.6, next.z);
         weather.step(dt, elapsed, sheltered);
         if (!prefersStill()) {
           const ground = isClimb && climbWorld?.map.inCreek(next.x, next.z) ? "water" : surface;
@@ -5278,6 +5190,13 @@ function Ride({
         testNotes.streaks = windLevel > 0.03 ? "1" : "0";
         testNotes.fx = fxOn ? "on" : "off";
 
+        /* The bumps reach the camera through a spring, so each one is a dip and a rebound. */
+        const shaky = !still && effectsRef.current && !!settingOf(mine, "shake");
+        const rise = clampNum(stepSway(heave, shaky ? (bumpF + bumpR) * 0.5 - knock * 0.008 : 0, 4.2, real), -0.1, 0.1);
+        const tipUp = clampNum(stepSway(nod, shaky ? (bumpF - bumpR) * 0.5 - knock * 0.004 : 0, 4.8, real), -0.06, 0.06);
+        const roll = clampNum(stepSway(rock, shaky ? sideways : 0, 3.6, real), -0.05, 0.05);
+        testNotes.sway = `${rise.toFixed(3)},${tipUp.toFixed(3)},${roll.toFixed(3)}`;
+
         /* Camera: third person by default, optional first person (no rider avatar). */
         const speedFactor = Math.min(1, s / 10);
         const bob = still ? 0 : Math.sin(elapsed * 8.5) * 0.016 * speedFactor;
@@ -5329,6 +5248,9 @@ function Ride({
             camera.rotateY(Math.sin(elapsed * 89) * kick * 0.42);
             camera.rotateZ(Math.sin(elapsed * 63 + 0.4) * kick * 0.65);
           }
+          camera.position.y += rise * 0.8;
+          camera.rotateX(tipUp * 0.9);
+          camera.rotateZ(roll * 0.7);
           jolt *= Math.exp(-real * 7);
           camInit = false;
         } else {
@@ -5386,6 +5308,9 @@ function Ride({
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           if (!still) camera.rotateZ(-(laid.dir ? tilt.rotation.z : next.leanRad) * 0.08);
+          camera.position.y += rise * 0.75;
+          camera.rotateX(tipUp * 0.3);
+          camera.rotateZ(roll * 0.35);
           testNotes.zoom = camZoom.toFixed(2);
           testNotes.orbit = orbitYaw.toFixed(2);
         }
@@ -5606,6 +5531,7 @@ function Ride({
         void syncStats();
         void syncPocket();
         weather.dispose();
+        roadMarks?.dispose();
         spray.dispose();
         lightning.dispose();
         clouds.dispose();

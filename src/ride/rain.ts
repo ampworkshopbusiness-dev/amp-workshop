@@ -3,7 +3,7 @@ import type * as THREE from "three";
 type Three = typeof import("three");
 
 /**
- * Rain for the ride: falling drops, damp ground and puddles that mirror the scene.
+ * Rain for the ride: falling drops, damp ground and soaked spots that catch a blurred bit of the scene.
  *
  * The mirror is the last finished frame, looked up where the reflected ray lands on screen. A computer
  * already has that frame as a texture. A phone copies the screen every few frames.
@@ -37,19 +37,25 @@ vec2 wetRings(vec2 p) {
   float r = length(d) + 1e-4;
   return d / r * sin((r - t * 0.45) * 60.0) * smoothstep(0.07, 0.0, abs(r - t * 0.45)) * (1.0 - t);
 }
-vec3 wetShot(vec3 ray) {
+/* The last picture, smeared up and down the way rough wet asphalt smears it, more the further the thing mirrored is. */
+vec3 wetShot(vec3 ray, float smear) {
   vec4 c = uShotView * vec4(vWetAt + ray * 42.0, 1.0);
   vec2 at = c.xy / max(c.w, 0.01) * 0.5 + 0.5;
   float seen = smoothstep(0.0, 0.3, 1.0 - at.y) * smoothstep(-0.02, 0.14, at.x) * smoothstep(-0.02, 0.14, 1.0 - at.x) * step(0.0, c.w);
   at = clamp(at, 0.002, 0.998);
-  vec3 s = texture2D(uShot, at).rgb;
-  return mix(uWetSky, s * s, seen);
+  vec3 s = vec3(0.0);
+  for (int i = -2; i <= 2; i++) {
+    float k = float(i);
+    vec3 a = texture2D(uShot, clamp(at + vec2(mod(k, 2.0) * 0.25, k) * smear, 0.002, 0.998)).rgb;
+    s += a * a * (0.3 - 0.05 * abs(k));
+  }
+  return mix(uWetSky, s * 0.83, seen);
 }
 `;
 const WET = `
 if (uWet > 0.01) {
   float away = length(vWetAt - cameraPosition);
-  /* Damp ground is only darker. Everything that mirrors is worked out inside the puddles, and only the near ones. */
+  /* Damp ground is only darker. Everything that mirrors is worked out where water stands, and only the near spots. */
   outgoingLight *= 1.0 - 0.28 * uPuddle * uWet;
   if (uRain < 0.5) {
     /* Dew: no puddles, only the sky caught at a low angle. */
@@ -58,11 +64,17 @@ if (uWet > 0.01) {
     outgoingLight += uWetSky * (0.04 + 0.12 * edge) * uWet * uPuddle * smoothstep(0.65, 0.98, abs(flatness.y));
   }
   float n = away > 56.0 || uRain < 0.5 ? 0.0 : texture2D(uNoise, vWetAt.xz * 0.0106).r * 0.65 + texture2D(uNoise, vWetAt.xz * 0.0381 + 0.31).r * 0.35;
-  float pool = smoothstep(0.565, 0.6, n) * uPuddle * (1.0 - smoothstep(40.0, 56.0, away));
-  if (pool > 0.01) {
-    pool *= smoothstep(0.9, 0.985, abs(normalize(cross(dFdx(vWetAt), dFdy(vWetAt))).y));
+  float near = uPuddle * (1.0 - smoothstep(40.0, 56.0, away));
+  if (n > 0.47 && near > 0.01) {
+    near *= smoothstep(0.9, 0.985, abs(normalize(cross(dFdx(vWetAt), dFdy(vWetAt))).y));
     vec3 look = (vWetAt - cameraPosition) / away;
-    vec2 stir = (texture2D(uNoise, vWetAt.xz * 0.56).rg - 0.5) * 0.012;
+    vec2 grain = texture2D(uNoise, vWetAt.xz * 0.56).rg - 0.5;
+    float rough = (texture2D(uNoise, vWetAt.xz * 0.17 + 0.6).r - 0.5) * 0.07 + grain.x * 0.035;
+    /* A dark soaked patch with a ragged edge, and a thin film of water only in the low middle of it. */
+    float damp = smoothstep(0.5, 0.56, n + rough) * near;
+    float film = smoothstep(0.55, 0.66, n + rough * 1.3) * near;
+    outgoingLight *= 1.0 - 0.42 * damp;
+    vec2 stir = grain * 0.03;
     float ring = 0.0;
     /* Drops only show up close. */
     if (away < 24.0) {
@@ -72,9 +84,11 @@ if (uWet > 0.01) {
     }
     vec3 ray = reflect(look, normalize(vec3(stir.x, 1.0, stir.y)));
     ray.y = abs(ray.y);
-    float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 3.0);
-    vec3 pooled = mix(outgoingLight * 0.45, wetShot(ray) * 1.2, min(1.0, 0.3 + 0.75 * graze));
-    outgoingLight = mix(outgoingLight, pooled, pool) + vec3(0.5, 0.6, 0.75) * ring * 1.2 * pool;
+    /* Water hardly mirrors from above and mirrors well from low down. Soaked asphalt only shines a little. */
+    float graze = 0.03 + 0.97 * pow(1.0 - clamp(-look.y, 0.0, 1.0), 4.0);
+    float shine = min(0.5, graze) * (0.22 * damp + 0.78 * film);
+    if (shine > 0.004) outgoingLight = mix(outgoingLight, wetShot(ray, mix(0.03, 0.011, film)), shine);
+    outgoingLight += vec3(0.5, 0.6, 0.75) * ring * 0.5 * film;
   }
 }
 `;

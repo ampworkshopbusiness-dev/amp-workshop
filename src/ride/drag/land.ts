@@ -36,8 +36,8 @@ export const landHeight = (out: number, z: number): number => {
   return bank + slope + (wrap(out, z, 24, 5) - 0.5) * Math.min(5, out * 0.12) + (wrap(out, z, 8, 9) - 0.5) * Math.min(1.2, out * 0.05);
 };
 
-/* A dirt trail cut into the cliff, leading gently down from the shoulder and flaring out onto the beach. It repeats with the tile. */
-export const TRAIL = { over: 0.4, t: 46, y: -0.108, run: 22 - 0.4, along: 210 - 46, half: 4.2, flare: 3.2, blend: 8.5, bottom: -26.02, end: 34 };
+/* A narrow, half forgotten dirt trail cut into the cliff, leading gently down from the shoulder and flaring out onto the beach. It repeats with the tile. */
+export const TRAIL = { over: 0.4, t: 46, y: -0.108, run: 22 - 0.4, along: 210 - 46, half: 2.1, flare: 1.8, blend: 7.5, bottom: -26.02, end: 34 };
 /* The beach profile past the cliff foot, in world height: the apron of the trail lies on it. */
 const BEACH_ROWS: [number, number][] = [[0, -0.06], [6, -0.5], [14, -1.7], [24, -2.7], [48, -3.7]];
 const apronY = (out: number) => {
@@ -104,7 +104,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   mat.userData.wet = 0.15;
   const kit = own(createTreeKit(T));
   const [scrub, straw, red, moss, iceplant, stone] = [0x45592f, 0x8c8449, 0x8a5b3f, 0x5f7335, 0x7d7a3a, 0xa8977d].map((c) => new T.Color(c));
-  const trailDirt = new T.Color(0xb89a6c);
+  const trailDirt = new T.Color(0xd9c194);
   const c = new T.Color();
   const build = (n: number) => {
     const g = new T.Group();
@@ -134,9 +134,10 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         /* Ice plant spilling over the lip, bare rock ribs below it, and layers of paler stone further down. */
         c.lerp(iceplant, (over > 0.8 && over < 9 ? 0.75 : 0) * smooth(0.52, 0.68, wrap(over, z, 24, 71)));
         if (over > 4) c.lerp(stone, 0.85 * smooth(0.46, 0.66, wrap(over * 0.5, z, 15, 75))).multiplyScalar(0.9 + 0.16 * Math.sin(cliffHeight(over, z) * 2.1));
-        /* The dirt trail down to the beach shows as bare earth on the cliff face. */
+        /* Green on the cut beside the trail, and pale worn earth down the middle of it. */
         const tr = cliffTrail(over, z);
-        if (tr.w > 0.02) c.lerp(trailDirt, Math.min(1, tr.w * 0.9));
+        if (tr.w > 0.02) c.lerp(iceplant, 0.5 * smooth(0, 0.3, tr.w) * wrap(over, z, 15, 91));
+        if (tr.w > 0.55) c.lerp(trailDirt, smooth(0.7, 0.97, tr.w));
         col.push(c.r, c.g, c.b);
         if (k && i) {
           const a = seen + k * drops.length + i;
@@ -185,8 +186,8 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
       for (let i = 0; i < count; i++) {
         let p = where();
         /* Nothing grows on the dirt trail: try a few other spots, or leave this one bare. */
-        for (let tries = 0; p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.12 && tries < 6; tries++) p = where();
-        if (p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.12) continue;
+        for (let tries = 0; p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.6 && tries < 6; tries++) p = where();
+        if (p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.6) continue;
         /* Nor on an overlook, or close enough to one to hang over it. */
         if (p.out < 0 && -p.out - across < 4 && overlookLane(p.z - n * long)) continue;
         const [s, tall] = size(p.out);

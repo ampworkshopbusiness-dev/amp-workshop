@@ -5,6 +5,7 @@ import { further } from "../detail";
 import type { FreeWorld, Obstacle } from "../city/layout";
 import { createRanges } from "../ranges";
 import { landscape, solid } from "../terrain";
+import { copy } from "../../data/copy";
 import { cliffHeight, cliffTrail, createLand, TILE, TRAIL } from "./land";
 import { createOverlooks, onOverlook } from "./overlooks";
 import { createFish } from "./fish";
@@ -451,46 +452,98 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     }
   }
 
-  /* Post-and-rail fences down both sides of the beach trail, following every bend down the cliff. */
+  /* The way down to the beach is easy to miss: bushes have grown over the top of it, and only an old sign says it is there. */
   {
+    const words = copy.labs.ride.beachTrail;
+    const [lean, tip] = [new T.Quaternion(), new T.Euler()];
     const posts: THREE.Matrix4[] = [];
-    const rails: THREE.Matrix4[] = [];
-    const postGeo = own(new T.BoxGeometry(0.14, 1.15, 0.14));
-    const railGeo = own(new T.BoxGeometry(1, 1, 1));
-    const wood = lambert(0x8a6a45);
-    const woodRail = lambert(0x9a7850);
+    const cover: THREE.Matrix4[] = [];
+    const boards: THREE.Matrix4[] = [];
+    const faces: THREE.Matrix4[] = [];
     const len = Math.hypot(TRAIL.run, TRAIL.along);
     const [ux, uz] = [TRAIL.run / len, -TRAIL.along / len];
-    /* Sideways off the line of the trail, in the ground plane. */
-    const [px, pz] = [-uz, ux];
-    const up = new T.Vector3(0, 0, 1);
+    /** A spot `s` of the way down and `side` meters off the middle of the trail. */
+    const spot = (k: number, s: number, side: number) => {
+      const [x, z] = [E + TRAIL.over + TRAIL.run * s - uz * side, -k * TILE - (TRAIL.t + TRAIL.along * s) + ux * side];
+      return { x, z, y: cliffHeight(Math.max(0, x - E), z) };
+    };
+    const grow = (k: number, s: number, side: number, size: number, tall: number) => {
+      const p = spot(k, s, side);
+      if (p.x < E - 0.1) return;
+      cover.push(at(p.x, p.y - 0.12, p.z, rand() * 6, size, size * tall));
+      brushes.push({ x: p.x, z: p.z, r: size * 0.9 });
+    };
     for (let k = 0; k * TILE < ROAD_END + 480; k++) {
-      const baseZ = -k * TILE;
-      for (const side of [-1, 1]) {
-        let prev: THREE.Vector3 | null = null;
-        for (let s = 0.015; s <= 1.0001; s += 0.042) {
-          const over = TRAIL.over + TRAIL.run * s;
-          const zc = baseZ - (TRAIL.t + TRAIL.along * s);
-          /* The fence stands just outside the widened track, clear of the dirt. */
-          const f = Math.min(1, Math.max(0, (s - 0.82) / 0.18));
-          const half = TRAIL.half + TRAIL.flare * f * f * (3 - 2 * f) + 0.55;
-          const x = E + over + side * half * px;
-          const z = zc + side * half * pz;
-          const y = cliffHeight(x - E, z);
-          posts.push(at(x, y + 0.42, z, 0, 1));
-          const top = new T.Vector3(x, y + 0.78, z);
-          if (prev) {
-            const mid = prev.clone().add(top).multiplyScalar(0.5);
-            const d = top.clone().sub(prev);
-            const q2 = new T.Quaternion().setFromUnitVectors(up, d.clone().normalize());
-            rails.push(new T.Matrix4().compose(mid, q2, new T.Vector3(0.08, 0.12, d.length())));
-          }
-          prev = top;
-        }
+      /* A curtain across the mouth, thick enough to hide the dirt and soft enough to ride through. */
+      for (let i = 0; i < 26; i++) grow(k, -0.02 + rand() * 0.085, (rand() - 0.5) * 6.4, 0.75 + rand() * 0.6, 0.7 + rand() * 0.35);
+      /* Then growth leaning in from both sides, with a clear line between. */
+      for (let s = 0.08; s < 0.9; s += 0.02) for (const side of [-1, 1]) if (rand() < 0.75) grow(k, s + rand() * 0.015, side * (2.1 + rand() * 1.1), 0.5 + rand() * 0.6, 0.65 + rand() * 0.4);
+      /* The cut above it has greened over. */
+      for (let s = 0.05; s < 0.97; s += small ? 0.02 : 0.009) grow(k, s, -(2.9 + rand() * 5.5), 0.6 + rand() * 0.9, 0.6 + rand() * 0.4);
+      /* What is left of the fence: a few crooked posts. */
+      for (let s = 0.03; s < 1; s += 0.05) for (const side of [-1, 1]) {
+        if (rand() < 0.62) continue;
+        const p = spot(k, s, side * 2.7);
+        lean.setFromEuler(tip.set((rand() - 0.5) * 0.7, rand() * 3, (rand() - 0.5) * 0.7));
+        posts.push(new T.Matrix4().compose(new T.Vector3(p.x, p.y + 0.3, p.z), lean, new T.Vector3(1, 0.7 + rand() * 0.4, 1)));
       }
+      /* The sign, tilted and half in the leaves, just before the gap. */
+      const [x, z] = [E + 0.5, -k * TILE - TRAIL.t + 5];
+      const y = cliffHeight(0.5, z);
+      lean.setFromEuler(tip.set(-0.05, -0.28, 0.1));
+      posts.push(new T.Matrix4().compose(new T.Vector3(x, y + 0.7, z - 0.08), lean, new T.Vector3(1, 1.5, 1)));
+      const center = new T.Vector3(x - 0.08, y + 1.3, z);
+      boards.push(new T.Matrix4().compose(center, lean, new T.Vector3(1.5, 0.62, 0.05)));
+      faces.push(new T.Matrix4().compose(center.clone().add(new T.Vector3(0, 0, 0.03).applyQuaternion(lean)), lean, new T.Vector3(1.5, 0.62, 1)));
+      blockers.push({ x, z: z - 0.08, r: 0.12, h: y + 1.6, kind: "prop" });
+      for (const [dx, dz, size] of [[0.7, 0.3, 0.6], [-0.35, 0.5, 0.34], [0.9, -0.7, 0.8]]) cover.push(at(x + dx, cliffHeight(Math.max(0, 0.5 + dx), z + dz) - 0.1, z + dz, rand() * 6, size, size * 0.85));
     }
-    scatter(postGeo, wood, posts);
-    scatter(railGeo, woodRail, rails);
+    /* Three gray planks with the paint mostly gone. */
+    const old = paint(512, 212, (g) => {
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = ["#8b7d69", "#7d705e", "#857662"][i];
+        g.fillRect(0, i * 71, 512, 69);
+        g.fillStyle = "#2b241c";
+        g.fillRect(0, i * 71 + 68, 512, 4);
+      }
+      g.fillStyle = "#ece3cc";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "700 62px Georgia, serif";
+      g.fillText(words.name, 256, 62, 470);
+      g.font = "italic 700 46px Georgia, serif";
+      g.fillText(words.hint, 232, 146, 390);
+      g.strokeStyle = "#ece3cc";
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(446, 118);
+      g.lineTo(478, 172);
+      g.moveTo(450, 164);
+      g.lineTo(478, 172);
+      g.lineTo(484, 144);
+      g.stroke();
+      /* Weather: long scratches along the grain, rust under the nails and moss in one corner. */
+      for (let i = 0; i < 210; i++) {
+        g.fillStyle = rand() < 0.7 ? "rgba(112,99,80,.55)" : "rgba(52,44,34,.4)";
+        g.fillRect(rand() * 512, rand() * 212, 8 + rand() * 46, 1 + rand() * 1.8);
+      }
+      for (const nail of [22, 490]) for (let i = 0; i < 3; i++) {
+        g.fillStyle = "rgba(108,52,22,.7)";
+        g.fillRect(nail - 2, i * 71 + 32, 5, 26);
+        g.fillStyle = "#33261d";
+        g.fillRect(nail - 4, i * 71 + 28, 8, 8);
+      }
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = "rgba(78,98,46,.55)";
+        g.fillRect(rand() ** 2 * 150, 212 - rand() ** 2 * 80, 7, 6);
+      }
+    });
+    const wood = lambert(0x6f6150);
+    const block = own(new T.BoxGeometry(1, 1, 1));
+    scatter(own(new T.BoxGeometry(0.12, 1.1, 0.12)), wood, posts);
+    scatter(block, wood, boards);
+    scatter(own(new T.PlaneGeometry(1, 1)), own(new T.MeshLambertMaterial({ map: old, emissive: 0xffffff, emissiveMap: old, emissiveIntensity: 0.22 })), faces);
+    scatter(land.brush[1], land.kit.leaves, cover);
   }
 
   blockers.push(...createOverlooks(T, root, own, rand));
