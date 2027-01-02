@@ -53,11 +53,11 @@ const SAMPLE_JOBS: { job: string; lo: number; hi: number }[] = [
 
 const PRICE_FAQ: { q: string; a: string }[] = [
   { q: "How do I pay?", a: "Zelle, cash or Apple Pay in person works best for repairs." },
-  { q: "Is there a deposit?", a: "Yes. A small Zelle deposit holds a mobile visit and comes off your final bill. Drop-offs do not need one." },
+  { q: "Is there a deposit?", a: "Only for a mobile visit I know will take over 1.5 hours. It's a small Zelle deposit and it comes off your final bill. Small jobs, emergencies and drop-offs don't need one." },
   { q: "Who buys the parts?", a: "Usually you do. It keeps things convenient and builds trust, since you choose the part and see exactly what it costs. I'll tell you what to get." },
   {
     q: "What if the job takes longer than the estimate?",
-    a: "It depends on why. If I just need more time, I charge for the extra time spent, and I tell you before going past the estimate. If I need extra time to figure out whether I can fix it, there's a small fee for that time. If I physically can't do the job, I put the bike back together for free.",
+    a: "It depends on why. If I just need more time, I charge for the extra time spent, and I tell you before going past the estimate. If I need extra time to figure out whether I can fix it, there's a small fee for that time. If I physically can't do the job, I put the bike back together and you aren't charged for the time that takes.",
   },
 ];
 

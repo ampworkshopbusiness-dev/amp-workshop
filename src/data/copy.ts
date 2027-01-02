@@ -3093,7 +3093,7 @@ export const copy = {
       },
       {
         q: "How much does a repair cost?",
-        a: "Mobile visits are $60/hour labor plus the greater of $15 or the actual drive cost to reach you. Drop-offs are $40/hour with no visit fee. Parts are usually bought by you, so you choose them and see the cost. A small Zelle deposit holds a mobile visit and comes off your final bill. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee is charged once per visit and pays for the trip only. It never applies to a drop-off and it does not include labor.",
+        a: "Mobile visits are $60/hour labor plus the greater of $15 or the actual drive cost to reach you. Drop-offs are $40/hour with no visit fee. Parts are usually bought by you, so you choose them and see the cost. If I know a mobile visit will take over 1.5 hours, I ask for a small Zelle deposit that comes off your final bill. Small jobs and emergencies don't need one. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee is charged once per visit and pays for the trip only. It never applies to a drop-off and it does not include labor.",
       },
       {
         q: "What's your service area?",
@@ -4114,7 +4114,7 @@ export const copy = {
           list: [
             "The rate is $60 an hour for a visit, plus a visit fee (the greater of $15 or the trip cost). A curbside drop-off is $40 an hour with no visit fee.",
             "A curbside drop-off close to home carries no visit fee.",
-            "Payment is Zelle, cash or Apple Pay in person. A small Zelle deposit holds a mobile visit and comes off the final bill.",
+            "Payment is Zelle, cash or Apple Pay in person. A mobile visit I know will take over 1.5 hours needs a small Zelle deposit, which comes off the final bill. Small jobs and emergencies don't need one.",
             "Work runs seven days a week around a class schedule. Email is the fastest way to reach me. I usually reply within a few hours during the day.",
           ],
         },
