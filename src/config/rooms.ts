@@ -54,12 +54,16 @@ export type Pose = number[];
 /** A computer rider: which bike, its time (0 until it finishes), then the pose. */
 export const BOT = POSE + 2;
 
+/** The hours a map can be ridden at. Their place in this list is what a room sends, so add new ones at the end. */
+export const TIMES = ["night", "day", "sunrise", "sunset"] as const;
+export type TimeOfDay = (typeof TIMES)[number];
+
 /**
- * What the host's page sends so every screen shows the same place: its clock, day, rain and traffic
+ * What the host's page sends so every screen shows the same place: its clock, hour, rain and traffic
  * amount, then what every car and train is doing, in whole numbers the map packs and unpacks itself.
  */
 export interface Shared {
-  w: [clock: number, day: number, rain: number, density: number];
+  w: [clock: number, time: number, rain: number, density: number];
   v: number[];
 }
 /** Times a second. Cars roll on by themselves in between. */

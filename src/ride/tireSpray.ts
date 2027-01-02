@@ -22,6 +22,8 @@ export interface SprayFrame {
   front: boolean;
   ground: SurfaceKind | "water";
   rain: boolean;
+  /** Seen from the saddle, where it flies right past the eyes. */
+  first: boolean;
   /** How deep in a puddle the wheels are, 0 to 1. */
   pool: number;
   throttle: number;
@@ -85,20 +87,22 @@ export function createTireSpray(T: Three, scene: THREE.Scene, renderer: THREE.We
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uHigh: { value: 800 } },
+    uniforms: { uHigh: { value: 800 }, uFirst: { value: 0 } },
     vertexShader: `
-      attribute vec3 aTone; attribute vec2 aLook; uniform float uHigh; varying vec3 vTone; varying float vA; varying float vSoft;
+      attribute vec3 aTone; attribute vec2 aLook; uniform float uHigh, uFirst; varying vec3 vTone; varying float vA; varying float vSoft; varying float vNear;
       void main() {
         vec4 p = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * p;
-        gl_PointSize = min(aLook.x * projectionMatrix[1][1] * uHigh * 0.5 / max(0.2, -p.z), uHigh * 0.3);
+        vNear = uFirst * (1.0 - smoothstep(1.0, 8.0, -p.z));
+        gl_PointSize = (1.0 + vNear * 0.35) * min(aLook.x * projectionMatrix[1][1] * uHigh * 0.5 / max(0.2, -p.z), uHigh * 0.3);
         vTone = aTone; vA = aLook.y * smoothstep(0.25, 0.9, -p.z); vSoft = step(0.12, aLook.x);
       }`,
     fragmentShader: `
-      varying vec3 vTone; varying float vA; varying float vSoft;
+      varying vec3 vTone; varying float vA; varying float vSoft; varying float vNear;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float a = mix(1.0 - smoothstep(0.7, 1.0, r), (1.0 - r) * (1.0 - r), vSoft);
+        a = mix(a, min(a, (1.0 - smoothstep(0.1, 1.0, r)) * 0.85), vNear);
         if (r > 1.0 || vA * a < 0.004) discard;
         gl_FragColor = vec4(vTone, vA * a);
         #include <colorspace_fragment>
@@ -147,6 +151,7 @@ export function createTireSpray(T: Three, scene: THREE.Scene, renderer: THREE.We
   };
   return {
     step(dt, f) {
+      mat.uniforms.uFirst.value = f.first ? 1 : 0;
       const m = f.grounded && f.speed > 1.5 ? mixFor(f.ground, f.rain, f.pool) : null;
       if (m) {
         const push = Math.min(1, f.speed / 16) + (f.ground === "road" || f.ground === "walk" ? 0 : f.throttle * 0.35) + Math.min(1, Math.abs(f.slide) * 2);

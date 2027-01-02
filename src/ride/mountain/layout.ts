@@ -387,7 +387,7 @@ export function readMountain(buffer: ArrayBuffer) {
       /* Never on the road's other leg. */
       if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + (rock ? 5 : 2.9)) || wild.bare(p.x, p.z)) continue;
       const y = heightAt(p.x, p.z);
-      const fits = Math.min(k, room(p.x, p.z, y) / (rock ? 1.6 : redwood ? 35 : 11));
+      const fits = Math.min(k, room(p.x, p.z, y) / (rock ? 1.6 : redwood ? 52 : 25));
       if (fits < 0.24) continue;
       out.push({ x: p.x, z: p.z, y, k: fits, yaw, kind: rock ? "rock" : redwood ? "redwood" : "oak", near: d < 24 });
     }
@@ -403,7 +403,7 @@ export function readMountain(buffer: ArrayBuffer) {
           if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + 3.6) || wild.bare(p.x, p.z)) continue;
           if (out.some((t) => (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < 6)) continue;
           const y = heightAt(p.x, p.z);
-          const fits = Math.min(k, room(p.x, p.z, y) / 35);
+          const fits = Math.min(k, room(p.x, p.z, y) / 52);
           if (fits < 0.24) continue;
           out.push({ x: p.x, z: p.z, y, k: fits, yaw, kind: "redwood", near: d < 24, wide: fits === k && d < HALF_WIDTH + 20 });
         }

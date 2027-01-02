@@ -1,9 +1,12 @@
+import type { TimeOfDay } from "../../config/rooms";
+import { lowSun } from "../sunlight";
 import type * as THREE from "three";
 import { further } from "../detail";
 import type { FreeWorld, Obstacle } from "../city/layout";
 import { createRanges } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { cliffHeight, cliffTrail, createLand, TILE, TRAIL } from "./land";
+import { createOverlooks, onOverlook } from "./overlooks";
 import { createFish } from "./fish";
 import { createOcean, SEA_REACH } from "./ocean";
 import { createScenery } from "./scenery";
@@ -268,9 +271,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     const turn = rand() * 6;
     const len = 2 + rand() * 4;
     const z = along();
-    /* Three circles along each trunk make the driftwood solid. */
-    for (const f of [-0.34, 0, 0.34])
-      blockers.push({ x: OUT + E + out + Math.sin(turn) * len * f, z: z + Math.cos(turn) * len * f, r: 0.4, h: -DROP + beach(E + out) + 0.42, kind: "prop", what: "log" });
+    /* Low enough to roll over, so it is a hump along its whole length. */
+    blockers.push({ x: OUT + E + out, z, r: len / 2, h: -DROP + beach(E + out) + 0.42, kind: "prop", what: "log", ax: Math.sin(turn), az: Math.cos(turn), long: len / 2 + 0.5, wide: 0.55 });
     return at(E + out, beach(E + out) + 0.12, z, turn, 1, 1, len);
   }, shore);
   put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => {
@@ -491,60 +493,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     scatter(railGeo, woodRail, rails);
   }
 
-  /* Small parking bays on the right shoulder: asphalt pads with marked spaces, wheel stops and a P sign. */
-  {
-    const lotTex = paint(128, 512, (g) => {
-      g.fillStyle = "#5d6066";
-      g.fillRect(0, 0, 128, 512);
-      for (let i = 0; i < 900; i++) {
-        g.fillStyle = rand() < 0.5 ? "rgba(255,255,255,.06)" : "rgba(18,20,24,.16)";
-        g.fillRect(rand() * 128, rand() * 512, 1.5, 1.5);
-      }
-      /* Four bays, the lines running out from the pavement side. */
-      g.fillStyle = "rgba(238,241,244,.9)";
-      for (let y = 0; y <= 512; y += 128) g.fillRect(0, Math.min(508, y), 118, 5);
-      g.fillRect(0, 0, 5, 512);
-      /* Yellow hatch on the cliff side. */
-      g.fillStyle = "#e6b227";
-      for (let y = 0; y < 512; y += 32) g.fillRect(116, y, 12, 16);
-    });
-    const lotMat = lambert(0xffffff, { map: lotTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const padGeo = own(new T.PlaneGeometry(3.7, 14).rotateX(-Math.PI / 2));
-    const stopGeo = own(new T.BoxGeometry(1.4, 0.14, 0.22));
-    const stopMat = lambert(0xc9c6bd);
-    const postGeo = own(new T.CylinderGeometry(0.045, 0.045, 2.4, 6));
-    const signTex = paint(128, 128, (g) => {
-      g.fillStyle = "#1c5fb8";
-      g.fillRect(0, 0, 128, 128);
-      g.strokeStyle = "#ffffff";
-      g.lineWidth = 8;
-      g.strokeRect(8, 8, 112, 112);
-      g.fillStyle = "#ffffff";
-      g.font = "800 92px Arial, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("P", 64, 70);
-    });
-    const signBoard = own(new T.PlaneGeometry(0.8, 0.8));
-    const signMat = lambert(0xffffff, { map: signTex, side: T.DoubleSide, emissive: 0x0a1420 });
-    for (let z = -268, i = 0; z > -ROAD_END + 40; z -= 300 - (i++ % 3) * 55) {
-      const pad = new T.Mesh(padGeo, lotMat);
-      pad.position.set(HALF_WIDTH + 1.95, 0.012, z);
-      root.add(pad);
-      for (let b = 0; b < 4; b++) {
-        const stop = new T.Mesh(stopGeo, stopMat);
-        stop.position.set(HALF_WIDTH + 0.7, 0.08, z + 5.25 - b * 3.5);
-        root.add(stop);
-      }
-      const post = new T.Mesh(postGeo, metal);
-      post.position.set(HALF_WIDTH + 0.35, 1.2, z - 7.5);
-      root.add(post);
-      const board = new T.Mesh(signBoard, signMat);
-      board.position.set(HALF_WIDTH + 0.35, 2.15, z - 7.5);
-      board.rotation.y = -Math.PI / 2;
-      root.add(board);
-    }
-  }
+  blockers.push(...createOverlooks(T, root, own, rand));
 
   const scenery = createScenery(T, root, { small, rand, along, dropTo: -DROP, kit: land.kit });
   own(createRockFoam(T, root, { level: SEA, shore: OUT + E + 20, small, sea: ocean.uniforms }));
@@ -593,11 +542,17 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       }
     }
   };
-  const setDaylight = (day: boolean, rain = false) => {
+  const setDaylight = (time: TimeOfDay, rain = false) => {
+    const [day, dusky, dawn] = [time !== "night", lowSun(time), time === "sunrise"];
     const grey = day && rain;
     const p = skyGeo.attributes.position;
     const low = new T.Color(grey ? 0xa3b0b8 : day ? 0xd4e6ee : 0x1b2236);
     const high = new T.Color(grey ? 0x5b6671 : day ? 0x3b82cb : 0x04070e);
+    if (dusky) {
+      low.setHex(dawn ? 0xe2c7b6 : 0xc08a90);
+      high.setHex(dawn ? 0x8298b8 : 0x3c315f);
+      if (rain) (low.lerp(new T.Color(0xa3b0b8), 0.35), high.lerp(new T.Color(0x5b6671), 0.35));
+    }
     const out = new Float32Array(p.count * 3);
     const c = new T.Color();
     for (let i = 0; i < p.count; i++) {
@@ -605,22 +560,23 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       out.set([c.r, c.g, c.b], i * 3);
     }
     skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
-    ocean.set(day, rain, low, high);
+    ocean.set(time, rain, low, high);
     scenery.set(day, rain);
-    ranges.set(day, rain, low.getHex());
+    ranges.set(time, rain, low.getHex());
     fogColor = low.getHex();
-    fogNear = day ? (rain ? 140 : 240) : 120;
-    fogFar = (day ? (rain ? 760 : 900) : 760) * further();
+    fogNear = day ? (dawn ? 70 : rain ? 150 : dusky ? 190 : 280) : 130;
+    fogFar = (day ? (dawn ? 640 : rain ? 800 : 1000) : 850) * further();
     scene.fog = new T.Fog(fogColor, fogNear, fogFar);
     sunk = false;
     if (wantWet) setWet(true);
   };
-  setDaylight(false);
+  setDaylight("day");
   land.step(START.z);
 
   const bounds = { minX: -HALF_WIDTH, maxX: HALF_WIDTH, minZ: -STRIP_LENGTH, maxZ: BEHIND };
   /** The ground anywhere: the road, the hill, the cliff and its headlands, then the beach. The sea holds things up. */
   const groundAt = (x: number, z: number): number => {
+    if (onOverlook(x, z)) return 0;
     let y = land.heightAt(x, z);
     if (x >= OUT + E) {
       /* Beach, then a seabed that shelves down without end: shallow at the waterline, a bottomless pit further out. */
@@ -669,7 +625,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     inWater: (x, z) => x > E && groundAt(x, z) <= SEA,
     outOfBounds: () => false,
     heightAt: groundAt,
-    surfaceAt: (x) => (Math.abs(x) <= HALF_WIDTH ? "road" : "dirt"),
+    surfaceAt: (x, z) => (Math.abs(x) <= HALF_WIDTH || onOverlook(x, z) ? "road" : "dirt"),
     sampleMinimap: () => ({ roads: [], bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
     obstaclesNear: (x, z, r) => {
       const out: Obstacle[] = [];

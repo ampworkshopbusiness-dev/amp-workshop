@@ -1,5 +1,6 @@
 import type * as THREE from "three";
-import { SUN, SUN_NIGHT, type SunMap } from "./sunlight";
+import type { TimeOfDay } from "../config/rooms";
+import { lowSun, sunAt, type SunMap } from "./sunlight";
 
 type Three = typeof import("three");
 
@@ -48,13 +49,15 @@ void main(){
 }`;
 
 const SKY = /* glsl */ `
-varying vec3 vDir; uniform sampler2D clouds; uniform vec3 sun, sunTint, ambTint, haze, halo; uniform float amount, turn;
+varying vec3 vDir; uniform sampler2D clouds; uniform vec3 sun, sunTint, ambTint, haze, halo, horizonTint; uniform float amount, turn, horizonGlow;
 void main(){
   vec3 d = normalize(vDir);
   if (d.y < -0.02) discard;
   float el = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
   vec4 c = texture2D(clouds, vec2(atan(d.z, d.x) / 6.2831853 + turn, pow(el, 0.588235)));
   vec3 col = sunTint * c.r + ambTint * c.g;
+  /* A low sun lights the clouds near the horizon from underneath. */
+  col += horizonTint * c.r * horizonGlow * (1.0 - smoothstep(0.03, 0.6, d.y));
   float low = 1.0 - smoothstep(0.02, 0.3, d.y);
   col = mix(col, haze, low * 0.72);
   float a = c.a * amount * smoothstep(0.0, 0.07, d.y);
@@ -74,7 +77,7 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
   const bakeMat = own(new T.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
-    uniforms: { sun: { value: new T.Vector3(...SUN[map]).normalize() }, cover: { value: { city: 0.5, course: 0.53, circuit: 0.52, drag: 0.57, mountain: 0.52 }[map] }, steps: { value: o.small ? 14 : 30 } },
+    uniforms: { sun: { value: new T.Vector3() }, cover: { value: { city: 0.5, course: 0.53, circuit: 0.52, drag: 0.57, mountain: 0.52 }[map] }, steps: { value: o.small ? 14 : 30 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: BAKE,
   }));
@@ -82,15 +85,22 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const bench = new T.Mesh(quad, bakeMat);
   bench.frustumCulled = false;
-  const was = renderer.getRenderTarget();
-  /* In strips, so no single one holds a slow graphics card up. */
   target.scissorTest = true;
-  for (let i = 0; i < 8; i++) {
-    target.scissor.set((i * target.width) / 8, 0, target.width / 8, target.height);
-    renderer.setRenderTarget(target);
-    renderer.render(bench, flat);
-  }
-  renderer.setRenderTarget(was);
+  /** Lights the cloud picture from where the sun is. Done again only when the sun has moved. */
+  const bake = (time: TimeOfDay) => {
+    const from = new T.Vector3(...sunAt(map, time === "night" ? "day" : time)).normalize();
+    const lit = bakeMat.uniforms.sun.value as THREE.Vector3;
+    if (lit.distanceTo(from) < 1e-4) return;
+    lit.copy(from);
+    const was = renderer.getRenderTarget();
+    /* In strips, so no single one holds a slow graphics card up. */
+    for (let i = 0; i < 8; i++) {
+      target.scissor.set((i * target.width) / 8, 0, target.width / 8, target.height);
+      renderer.setRenderTarget(target);
+      renderer.render(bench, flat);
+    }
+    renderer.setRenderTarget(was);
+  };
 
   const u = {
     clouds: { value: target.texture },
@@ -99,6 +109,8 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
     ambTint: { value: new T.Color() },
     haze: { value: new T.Color() },
     halo: { value: new T.Color() },
+    horizonTint: { value: new T.Color() },
+    horizonGlow: { value: 0 },
     amount: { value: 1 },
     turn: { value: 0 },
   };
@@ -151,25 +163,35 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
   let light: THREE.WebGLRenderTarget | null = null;
 
   return {
-    /** Day or night, dry or raining. In the city the glow of the signs reaches the cloud base. */
-    set(day: boolean, rain: boolean) {
-      u.sun.value.set(...(day ? SUN : SUN_NIGHT)[map]).normalize();
+    /** The hour, dry or raining. In the city the glow of the signs reaches the cloud base. */
+    set(time: TimeOfDay, rain: boolean) {
+      const [day, low, dawn] = [time !== "night", lowSun(time), time === "sunrise"];
+      bake(time);
+      u.sun.value.set(...sunAt(map, time)).normalize();
       u.haze.value.copy((scene.fog as THREE.Fog).color);
       u.halo.value.setHex(day ? (rain ? 0x20262b : 0xffdf9f) : neon ? 0x000000 : 0x0b1120);
       u.sunTint.value.setHex(day ? (rain ? 0x9aa3aa : 0xfff3df) : neon ? 0x3d2350 : dark ? 0x0b0e15 : 0x3c4866).multiplyScalar(day && !rain ? 1.5 : 1);
       u.ambTint.value.setHex(day ? (rain ? 0x4d565e : 0x8ba6c4) : neon ? 0x180d2c : dark ? 0x04060a : 0x0c1120);
+      if (low) {
+        if (!rain) u.halo.value.setHex(dawn ? 0xffb27c : 0xffa06a).multiplyScalar(dawn ? 0.6 : 1);
+        u.sunTint.value.setHex(dawn ? 0xffc79c : 0xd682a5).multiplyScalar(dawn ? 0.82 : 1.05);
+        u.ambTint.value.setHex(dawn ? 0x8e92ad : 0x65518e);
+        if (rain) (u.sunTint.value.lerp(new T.Color(0x9aa3aa), 0.4), u.ambTint.value.lerp(new T.Color(0x4d565e), 0.4));
+        u.horizonTint.value.setHex(dawn ? 0xffc184 : 0xff867b);
+      }
+      u.horizonGlow.value = low ? (rain ? 0.22 : 0.4) : 0;
       u.amount.value = rain ? 1 : day ? 0.97 : 0.85;
       if (!maker) return;
       back.low.value.copy(u.haze.value);
-      back.high.value.setHex(day ? (rain ? 0x59646f : 0x2f6db8) : neon ? 0x05041a : 0x04070e);
+      back.high.value.setHex(day ? (rain ? 0x59646f : dawn ? 0x788caf : low ? 0x514b80 : 0x2f6db8) : neon ? 0x05041a : 0x04070e);
       back.ground.value.setHex(day ? (map === "drag" ? 0x5d6450 : map === "city" ? 0x6d6c6a : map === "circuit" ? 0x55663c : 0x6a5a40) : neon ? 0x0d0a16 : 0x05070a);
-      back.spark.value = day && !rain ? 24 : 0;
+      back.spark.value = day && !rain ? (low ? 10 : 24) : 0;
       back.signs.value = neon && !day ? 1.3 : 0;
       const next = maker.fromScene(studio, 0.015, 1, 900);
       light?.dispose();
       light = next;
       scene.environment = next.texture;
-      scene.environmentIntensity = day ? (rain ? 0.5 : 0.42) : neon ? 0.8 : 0.3;
+      scene.environmentIntensity = day ? (rain ? 0.5 : low ? 0.34 : 0.42) : neon ? 0.8 : 0.3;
     },
     step(x: number, y: number, z: number, time: number) {
       sky.position.set(x, y, z);

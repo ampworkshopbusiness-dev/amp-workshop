@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "../config/rooms";
 import type * as THREE from "three";
 import type { Detail } from "./detail";
 import type { SunMap } from "./sunlight";
@@ -210,20 +211,21 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
   return {
     /** The machine is falling behind: give up the dearest part first. */
     rest: () => void tired++,
-    set(day: boolean, rain: boolean, fog: THREE.Color, sun: THREE.Vector3) {
+    set(time: TimeOfDay, rain: boolean, fog: THREE.Color, sun: THREE.Vector3) {
+      const [day, dawn, dusk] = [time !== "night", time === "sunrise", time === "sunset"];
       const g = (day ? DAY : NIGHT)[map];
       dim = rain && !day && !ultra;
       f.low.value.set(...g.low);
       f.high.value.set(...g.high);
       f.film.value.set(rain ? g.contrast * 0.6 : g.contrast, rain && day ? 0.92 : g.color);
       const m = MIST[map];
-      thick = (day ? m.day : m.night) * (rain ? 1.7 : 1);
+      thick = (day ? m.day : m.night) * (rain ? 1.7 : dawn ? 1.8 : dusk ? 1.3 : 1);
       f.mist.value.set(thick, m.tall, 0, 0);
       c.copy(fog).convertLinearToSRGB();
       f.fogTint.value.set(c.r, c.g, c.b);
       /* The signs color the fog they stand in. */
       if (map === "city" && !day) f.fogTint.value.set(0.2, 0.09, 0.29);
-      c.setHex(day ? (rain ? 0x1c2022 : 0xffd9a0) : 0x1a2438);
+      c.setHex(day ? (rain ? 0x1c2022 : dawn ? 0xffcf98 : dusk ? 0xff9c66 : 0xffd9a0) : 0x1a2438);
       f.sunTint.value.set(c.r, c.g, c.b).multiplyScalar(day ? 0.34 : 0.4);
       f.sunDir.value.copy(sun).normalize();
       f.sunAt.value.z = day && !rain ? 1 : 0;

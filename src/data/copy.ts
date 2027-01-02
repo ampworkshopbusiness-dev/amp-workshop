@@ -545,6 +545,7 @@ export const copy = {
         oddsNote: "These are the exact chances used. Spins come from parts you find and races you finish, and can't be bought.",
         tiers: { common: "Common", uncommon: "Uncommon", rare: "Rare", epic: "Epic", legendary: "Legendary", mythic: "Mythic" },
       },
+      overlook: { plaque: "PACIFIC OVERLOOK", sign: "OVERLOOK", park: "P" },
       dragTitle: "Coast drag strip",
       dragBody: "A dead straight coast road, sandbox wide open to 500 mph. Race a computer bike.",
       dragCta: "Race",
@@ -705,6 +706,7 @@ export const copy = {
       },
       settings: {
         picture: { label: "Picture sharpness", options: { full: "Full", medium: "Medium (faster)", low: "Low (fastest)" } },
+        shadows: { label: "Shadow quality", options: { sharp: "Sharp", soft: "Soft", fast: "Simple (faster)", off: "Off (fastest)" } },
         shake: { label: "Camera shake", options: { on: "On", off: "Off" } },
         distance: { label: "Camera distance", options: { close: "Close", normal: "Normal", far: "Far" } },
         view: { label: "Field of view", options: { narrow: "Narrow", normal: "Normal", wide: "Wide" } },
@@ -719,7 +721,7 @@ export const copy = {
         launch: { label: "0-30, 0-60 and 0-100 timer", options: { on: "On", off: "Off" } },
         finish: { label: "Shading, fog and color", options: { on: "On", off: "Off (faster)" } },
       },
-      options: { graphics: "Graphics and FPS", ride: "Camera and controls", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", speed: "Drawn by {card}. One picture took {ms} ms at the start.", speedHeld: "Your browser is holding this page to {n} FPS. Turn off battery saver or Low Power Mode to go faster.", speedSoft: "Your browser is not using your graphics card. Turn on hardware acceleration in its settings.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, details: { low: "Low", medium: "Medium", high: "High", ultra: "Ultra high (strong computers only)" }, detailNote: "Used the next time a map loads." },
+      options: { graphics: "Graphics and FPS", ride: "Camera and controls", world: "World", time: "Time of day", times: { sunrise: "Sunrise", day: "Noon", sunset: "Sunset", night: "Night" }, weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", speed: "Drawn by {card}. One picture took {ms} ms at the start.", speedHeld: "Your browser is holding this page to {n} FPS. Turn off battery saver or Low Power Mode to go faster.", speedSoft: "Your browser is not using your graphics card. Turn on hardware acceleration in its settings.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, details: { low: "Low", medium: "Medium", high: "High", ultra: "Ultra high (strong computers only)" }, detailNote: "Used the next time a map loads." },
       /** The opening screen for each map, and the steps under its bar. */
       opening: {
         city: { title: "Neon city", body: "Rain on the road and the whole city awake. Go find something to do." },

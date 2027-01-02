@@ -12,7 +12,8 @@ type Three = typeof import("three");
 export interface Rain {
   /** Keep the finished picture for the puddles to mirror. Call once it is on the screen. `drawn` hands that picture over as a texture, where there is one. */
   keep(camera: THREE.Camera, drawn?: () => THREE.Texture | null): void;
-  set(on: boolean, day: boolean): void;
+  /** `dew` leaves the ground damp when no rain falls, 0 to 1. */
+  set(on: boolean, day: boolean, dew?: number): void;
   /** `covered` is inside a tunnel, where nothing falls. */
   step(dt: number, time: number, covered: boolean): void;
   /** How deep the puddle is here on the road, 0 to 1: the same noise the road is drawn with. */
@@ -21,7 +22,7 @@ export interface Rain {
 }
 
 const NOISE = `
-uniform float uWet, uWetTime, uPuddle;
+uniform float uWet, uWetTime, uPuddle, uRain;
 uniform sampler2D uShot, uNoise;
 uniform mat4 uShotView;
 uniform vec3 uWetSky;
@@ -49,8 +50,14 @@ const WET = `
 if (uWet > 0.01) {
   float away = length(vWetAt - cameraPosition);
   /* Damp ground is only darker. Everything that mirrors is worked out inside the puddles, and only the near ones. */
-  outgoingLight *= 1.0 - 0.28 * uPuddle;
-  float n = away > 56.0 ? 0.0 : texture2D(uNoise, vWetAt.xz * 0.0106).r * 0.65 + texture2D(uNoise, vWetAt.xz * 0.0381 + 0.31).r * 0.35;
+  outgoingLight *= 1.0 - 0.28 * uPuddle * uWet;
+  if (uRain < 0.5) {
+    /* Dew: no puddles, only the sky caught at a low angle. */
+    vec3 flatness = normalize(cross(dFdx(vWetAt), dFdy(vWetAt)));
+    float edge = pow(1.0 - abs(dot(flatness, (cameraPosition - vWetAt) / away)), 3.0);
+    outgoingLight += uWetSky * (0.04 + 0.12 * edge) * uWet * uPuddle * smoothstep(0.65, 0.98, abs(flatness.y));
+  }
+  float n = away > 56.0 || uRain < 0.5 ? 0.0 : texture2D(uNoise, vWetAt.xz * 0.0106).r * 0.65 + texture2D(uNoise, vWetAt.xz * 0.0381 + 0.31).r * 0.35;
   float pool = smoothstep(0.565, 0.6, n) * uPuddle * (1.0 - smoothstep(40.0, 56.0, away));
   if (pool > 0.01) {
     pool *= smoothstep(0.9, 0.985, abs(normalize(cross(dFdx(vWetAt), dFdy(vWetAt))).y));
@@ -74,6 +81,7 @@ if (uWet > 0.01) {
 
 export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRenderer, opts: { small: boolean; still: boolean }): Rain {
   const wet = { value: 0 };
+  const falling = { value: 0 };
   const time = { value: 0 };
   const sky = { value: new T.Color(0x0c0a1c) };
   const shot: { value: THREE.Texture | null } = { value: null };
@@ -109,7 +117,7 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
     const before = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {
       before.call(m, sh, r);
-      Object.assign(sh.uniforms, { uWet: wet, uWetTime: time, uShot: shot, uShotView: shotView, uWetSky: sky, uNoise: { value: noise }, uPuddle: { value: amount } });
+      Object.assign(sh.uniforms, { uWet: wet, uRain: falling, uWetTime: time, uShot: shot, uShotView: shotView, uWetSky: sky, uNoise: { value: noise }, uPuddle: { value: amount } });
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vWetAt;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 wetAt = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwetAt = instanceMatrix * wetAt;\n#endif\nvWetAt = (modelMatrix * wetAt).xyz;");
@@ -192,9 +200,10 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
 
   return {
     keep,
-    set(want, day) {
+    set(want, day, dew = 0) {
       on = want;
-      wet.value = want ? 1 : 0;
+      falling.value = want ? 1 : 0;
+      wet.value = want ? 1 : dew;
       sky.value.setHex(day ? 0x6d7883 : 0x120d26);
       (mat.uniforms.uColor.value as THREE.Color).setHex(day ? 0xe8f0f8 : 0xa9c4ee);
     },

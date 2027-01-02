@@ -1,5 +1,6 @@
 import type * as THREE from "three";
-import { SUN } from "../sunlight";
+import type { TimeOfDay } from "../../config/rooms";
+import { lowSun, sunAt } from "../sunlight";
 import { noiseSheet } from "../terrain";
 import { foamSheet } from "./foam";
 
@@ -67,7 +68,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     seaLow: { value: new T.Color() },
     seaHigh: { value: new T.Color() },
     seaSun: { value: new T.Color() },
-    seaDir: { value: new T.Vector3(...SUN.drag).normalize() },
+    seaDir: { value: new T.Vector3(...sunAt("drag", "day")).normalize() },
     seaShore: { value: 0 },
     seaClock: { value: 0 },
     seaLight: { value: 1 },
@@ -114,15 +115,17 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
   root.add(mesh);
   return {
     uniforms,
-    set(day: boolean, rain: boolean, low: THREE.Color, high: THREE.Color) {
+    set(time: TimeOfDay, rain: boolean, low: THREE.Color, high: THREE.Color) {
+      const [day, dawn] = [time !== "night", time === "sunrise"];
       const u = uniforms;
       u.seaDeep.value.setHex(day ? (rain ? 0x2a4658 : 0x083566) : 0x040d1a);
       u.seaMid.value.setHex(day ? (rain ? 0x3a5c68 : 0x0e5680) : 0x071828);
       u.seaShoal.value.setHex(day ? (rain ? 0x5b7f80 : 0x35a3a4) : 0x0e2a38);
       u.seaLow.value.copy(low);
       u.seaHigh.value.copy(high);
-      u.seaSun.value.setHex(day ? (rain ? 0x000000 : 0xffe7bd) : 0x3a4a72);
-      u.seaLight.value = 1;
+      u.seaSun.value.setHex(day ? (rain ? 0x000000 : dawn ? 0xffc89e : time === "sunset" ? 0xff9f62 : 0xffe7bd) : 0x3a4a72);
+      u.seaLight.value = lowSun(time) ? (dawn ? 0.85 : 0.75) : 1;
+      u.seaDir.value.set(...sunAt("drag", day ? time : "day")).normalize();
       u.seaDay.value = day ? 1 : 0;
     },
     /** `waves` is the wave sheet's near and far end, in world z. */

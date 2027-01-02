@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "../../config/rooms";
 import { dressHill } from "../ranges";
 import { isLow, plenty } from "../detail";
 import type * as THREE from "three";
@@ -330,11 +331,11 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   digSite(T, kit, dressed);
 
   /* ------------------------------------------------------------- sky */
-  const setDaylight = (day: boolean, rain = false) => {
-    const lit = kit.setSky(day, rain);
+  const setDaylight = (time: TimeOfDay, rain = false) => {
+    const lit = kit.setSky(time, rain);
     for (const l of floods) l.intensity = lit;
   };
-  setDaylight(false);
+  setDaylight("day");
 
   kit.settle();
 

@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { copy } from "../../data/copy";
+import { further } from "../detail";
 import { dressHill } from "../ranges";
 import { HALF_WIDTH, LOT, SHOULDER, type Lot, type Mountain } from "./layout";
 
@@ -144,7 +145,7 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       const size = Math.min(0.36 + c * 0.5, Math.max(0.2, (lot.y + (pick < 0.42 ? 1.45 : 1) - p[1]) / 2.7));
       o.position.set(p[0], p[1] - size * 1.6, p[2]);
       o.rotation.set(0, c * 6.3, 0);
-      o.scale.set(size, size * 0.85, size);
+      o.scale.set(size, (size * 0.85) / 1.5, size);
       o.updateMatrix();
       dot.setMatrixAt(i, o.matrix);
       dot.setColorAt(i, pick < 0.42 ? tint.setRGB(3, 1.25 + b * 0.35, 0.6) : pick < 0.6 ? tint.setRGB(1.9, 1, 0.45) : tint.setRGB(1.15, 1.25, 0.85));
@@ -153,7 +154,7 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       const [a, b, c] = [hash(i * 13 + n * 5), hash(i * 17 + 3), hash(i * 19 + 7)];
       const u = lot.s + (a - 0.5) * 2 * (span + 26);
       const p = at(u, edge(u) + 9 + b * 74);
-      const size = Math.min(0.75 + c * 0.7, map.room(p[0], p[2], p[1]) / 13);
+      const size = Math.min(0.75 + c * 0.7, map.room(p[0], p[2], p[1]) / 19.5);
       if (size < 0.3 || map.legs(p[0], p[2]).some((l) => Math.abs(l.d) < 9) || map.wild.bare(p[0], p[2])) continue;
       o.position.set(p[0], p[1] - 0.15, p[2]);
       o.rotation.set(0, c * 6.3, 0);
@@ -214,8 +215,8 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       if (map.legs(p.x, p.z).some((l) => Math.abs(l.d) < 13) || map.wild.bare(p.x, p.z) || map.wild.inLake(p.x, p.z)) return null;
       const y = Math.max(r < k.loaded ? map.heightAt(p.x, p.z) : -999, height(r, a, p.x, p.z));
       /* Nothing as tall as the wall: the whole point is to see over it. */
-      return y + 20 > lot.y && r < 240 ? null : { ...p, y };
-    }, 19, k.leaf.far);
+      return y + 28 > lot.y && r < 240 ? null : { ...p, y };
+    }, 28, k.leaf.far);
     return group;
   });
   return {
@@ -224,7 +225,7 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       let clear = 0;
       map.lots.forEach((lot, i) => {
         const d = Math.hypot(lot.x - x, lot.z - z);
-        groups[i].visible = d < 200;
+        groups[i].visible = d < 575 + (high ? 390 : 280) * further() + 30;
         clear = Math.max(clear, 1 - smooth(28, 120, d));
       });
       return clear;

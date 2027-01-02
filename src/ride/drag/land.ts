@@ -2,10 +2,11 @@ import type * as THREE from "three";
 import { boulderGeometry } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { bush, createTreeKit, type TreeKind } from "../trees";
+import { overlookLane } from "./overlooks";
 
 type Three = typeof import("three");
 
-/** The hillside repeats after this many metres, longer than the fog lets anyone see. */
+/** The hillside repeats after this many metres. */
 export const TILE = 1200;
 
 /* Noise that meets itself after one tile, so the end of one is the start of the next. */
@@ -186,6 +187,8 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         /* Nothing grows on the dirt trail: try a few other spots, or leave this one bare. */
         for (let tries = 0; p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.12 && tries < 6; tries++) p = where();
         if (p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.12) continue;
+        /* Nor on an overlook, or close enough to one to hang over it. */
+        if (p.out < 0 && -p.out - across < 4 && overlookLane(p.z - n * long)) continue;
         const [s, tall] = size(p.out);
         const y = p.out < 0 ? cliffHeight(-p.out - across, p.z - n * long) : landHeight(p.out, p.z - n * long);
         obj.position.set(-edge - p.out, y - sink * s, p.z);
@@ -230,7 +233,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
      Each tree always uses its nearest copy along the repeating tile. */
   const KINDS: TreeKind[] = ["fir", "redwood", "liveoak", "cypress", "madrone"];
   /* How tall the hill trees stand, in metres, for the first four kinds. */
-  const spans: [number, number][] = [[21, 33], [28, 42], [12, 19], [11, 18]];
+  const spans: [number, number][] = [[32, 50], [42, 63], [18, 29], [17, 27]];
   const pictures = kit.pictures(Object.fromEntries(KINDS.map((n) => [n, { bark: kit.parts[n].bark, leaves: [kit.parts[n].leaves] }])) as Record<TreeKind, { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry[] }>);
   const cardTints = [0xdbe6bd, 0xc8d8ae, 0xe6dcae, 0xbdd0a0, 0xd2e0c0];
   const kitTints = [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4];
@@ -253,13 +256,26 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     tints: tints ? tints.map((c) => new T.Color(c)) : null,
   });
   /* Close: the full tree kit, a free place kept for each kind of tree. */
+  const c4 = new T.Color();
   const nearBuckets: Record<string, Bucket> = {};
   const farBuckets: Record<string, Bucket> = {};
   for (const kind of KINDS) {
     const cap = small ? 12 : 32;
     nearBuckets[kind] = makeBucket([makeTreeMesh(kit.parts[kind].bark, kit.bark, cap), makeTreeMesh(kit.parts[kind].leaves, kit.leaves, cap)], cap, kitTints);
     const many = Math.round((kind === "madrone" ? 70 : 1100) * k) + 2;
-    farBuckets[kind] = makeBucket([makeTreeMesh(pictures.cards[kind], pictures.mat, many)], many, cardTints);
+    const mesh = makeTreeMesh(pictures.cards[kind], pictures.mat, many);
+    mesh.setColorAt(0, c4);
+    farBuckets[kind] = makeBucket([mesh], many, cardTints);
+    /* The same forest again one tile up and one tile down the road, or the hills would run out of trees 600 m off. */
+    for (const way of [-1, 1]) {
+      const twin = own(new T.InstancedMesh(pictures.cards[kind], pictures.mat, many));
+      twin.instanceMatrix = mesh.instanceMatrix;
+      twin.instanceColor = mesh.instanceColor;
+      twin.position.z = way * TILE;
+      twin.frustumCulled = false;
+      twin.userData.noShade = true;
+      treeGroup.add(twin);
+    }
   }
   const trees: Tree[] = [];
   const addTree = (out: number, kind: TreeKind, near: boolean, s: number, sy: number, sink: number) =>
@@ -286,7 +302,6 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   const e4 = new T.Euler();
   const p4 = new T.Vector3();
   const s4 = new T.Vector3();
-  const c4 = new T.Color();
   const bucketOf = (t: Tree, tier: number) => (tier === 0 ? nearBuckets : farBuckets)[t.kind];
   const release = (t: Tree, tier: number) => {
     if (t.slot < 0) return;
@@ -361,7 +376,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   const grass = own(new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide }));
   plant([[tuft, grass]], Math.round(640 * k), () => (rand() < 0.6 ? { out: -(across + 0.7 + rand() ** 1.4 * 9), z: -rand() * long } : spot(1.4, 16, 1.6)), () => [0.5 + rand() * 0.8, 1], [0xb5a55c, 0x8f9650, 0xc9b56a, 0x74833f], 0.05);
 
-  /* ---- laid end to end. Two of each piece, so any stretch of road can be covered; five show at a time. */
+  /* ---- laid end to end. Two of each piece, so any stretch of road can be covered; eight show at a time. */
   const laid = [...pieces, ...pieces.map((g) => g.clone())].map((g, i) => {
     g.userData.moves = true;
     g.visible = false;
@@ -373,14 +388,14 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     kit,
     brush,
     heightAt,
-    /** Keep one piece behind the rider and at least 900 m ahead covered, and the trees at the right detail. */
+    /** Keep one piece behind the rider and at least 1.8 km ahead covered, and the trees at the right detail. */
     step(z: number, camX = 0) {
       stepTrees(camX, z);
       const at = Math.floor(-z / long);
       if (at === from) return;
       from = at;
       for (const l of laid) l.g.visible = false;
-      for (let slot = at - 1; slot < at + 4; slot++) {
+      for (let slot = at - 1; slot < at + 7; slot++) {
         const l = laid.find((o) => !o.g.visible && o.n === ((slot % PIECES) + PIECES) % PIECES);
         if (!l) continue;
         l.g.visible = true;

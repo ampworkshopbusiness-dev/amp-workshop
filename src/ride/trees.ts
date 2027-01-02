@@ -21,6 +21,9 @@ export interface TreeKit {
   dispose(): void;
 }
 
+/** Every tree is stretched this much taller than it is drawn below, so a ride goes through a real forest. */
+const TALLER = 1.5;
+
 type V3 = [number, number, number];
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -617,6 +620,11 @@ export function createTreeKit(T: Three): TreeKit {
     liveoak: broadleaf(T, 49, { trunk: 2.0, crown: [0, 4.3, 0], radius: [4.8, 2.6, 4.5], cards: 190, size: 1.15, cell: 1 }),
     poplar: broadleaf(T, 71, { trunk: 3.0, crown: [0, 8.6, 0], radius: [1.5, 5.2, 1.5], cards: 150, size: 0.9, cell: 0 }),
   };
+  for (const part of Object.values(parts)) {
+    part.bark.scale(1, TALLER, 1);
+    part.leaves.scale(1, TALLER, 1);
+    part.height *= TALLER;
+  }
   return {
     bark,
     leaves,

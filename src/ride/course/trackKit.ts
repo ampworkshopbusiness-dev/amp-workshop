@@ -1,3 +1,5 @@
+import type { TimeOfDay } from "../../config/rooms";
+import { lowSun } from "../sunlight";
 import { createRanges } from "../ranges";
 import { DIRT } from "./layout";
 import type * as THREE from "three";
@@ -129,7 +131,7 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
   /** A wood round the track, thinner with distance. `inside` says where trees may stand within the fence, `open` where brush may. */
   const plantTrees = (count: number, small: number, tall: number, inside?: (x: number, z: number) => boolean, open?: (x: number, z: number) => boolean) => {
     const trees = own(createTreeKit(T));
-    const kinds: TreeKind[] = ["oak", "fir", "pine", "liveoak", "redwood", "elm", "fir", "madrone", "poplar", "liveoak"];
+    const kinds: TreeKind[] = ["oak", "fir", "pine", "liveoak", "redwood", "elm", "fir", "madrone", "poplar", "cypress"];
     /* The big ones are drawn full size already. */
     const cut: Partial<Record<TreeKind, number>> = { fir: 0.86, redwood: 0.82, poplar: 0.85 };
     const byKind = new Map<TreeKind, THREE.Matrix4[]>();
@@ -232,9 +234,20 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
     skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
   };
   /** Paints the sky and fog for the hour, and says how bright the floodlights should be. */
-  const setSky = (day: boolean, rain = false): number => {
+  const setSky = (time: TimeOfDay, rain = false): number => {
+    const day = time !== "night";
+    if (lowSun(time)) {
+      const dawn = time === "sunrise";
+      const [low, high] = [new T.Color(dawn ? 0xe5c6b3 : 0xb4829d), new T.Color(dawn ? 0x8195b5 : 0x3e313f).lerp(new T.Color(0x5a4a86), dawn ? 0 : 0.6)];
+      if (rain) (low.lerp(new T.Color(0xa3acb3), 0.35), high.lerp(new T.Color(0x5b6671), 0.35));
+      ranges.set(time, rain, low.getHex());
+      paintSky(low.getHex(), high.getHex());
+      scene.fog = new T.Fog(low.getHex(), dawn ? 45 : 90, (rain ? Math.min(460, dawn ? 350 : 550) : dawn ? 350 : 550) * further());
+      /* The floodlights are coming on as the sun goes down. */
+      return dawn ? 0 : 0.35;
+    }
     const grey = day && rain;
-    ranges.set(day, rain, grey ? 0xa3acb3 : day ? 0xcfdfe9 : 0x1a2436);
+    ranges.set(time, rain, grey ? 0xa3acb3 : day ? 0xcfdfe9 : 0x1a2436);
     paintSky(grey ? 0xa3acb3 : day ? 0xdce9f2 : 0x1a2436, grey ? 0x5b6671 : day ? 0x3f7fc0 : 0x05080f);
     scene.fog = new T.Fog(grey ? 0x98a2aa : day ? 0xcfdfe9 : 0x121a28, day ? 120 : 70, (day ? (rain ? 460 : 680) : 300) * further());
     return day ? 0 : 1.05;

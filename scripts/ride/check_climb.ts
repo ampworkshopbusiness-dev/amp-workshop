@@ -1,5 +1,5 @@
 /** Riding over low cars and small rocks: npx esbuild scripts/ride/check_climb.ts --bundle --platform=node | node */
-import { HOP, carPerch, climbs, lowCar, perchAt, rockPerch, wayOut, type Perch } from "../../src/ride/climb";
+import { HOP, carPerch, climbs, logPerch, lowCar, perchAt, rockPerch, wayOut, type Perch } from "../../src/ride/climb";
 import { createVerticalState, judgeLanding, rideGround, wallAhead } from "../../src/ride/rideModel";
 
 let bad = 0;
@@ -45,7 +45,12 @@ for (const [r, tall] of [[0.3, 0.45], [0.6, 0.6]]) {
   if (at(p, -1.2, 0, 1, 0, 6, false)) fail(`rock ${tall}: rolled over with the front wheel down`);
   if (wallAhead({ x: -1.5, z: 0 }, 1, 0, 1.5, 0, (a, b) => perchAt(p, a, b) ?? 0)) fail(`rock ${tall}: too steep`);
 }
-if (rockPerch(0, 0, 0, 1, 0.9)) fail("a boulder should stop the bike");
+if (rockPerch(0, 0, 0, 1, 0.9) || logPerch(0, 0, 0, 1, 0, 2, 0.55, 0.9)) fail("anything over seat height should stop the bike");
+/* Off the road, low rocks and logs roll under from the ground at any speed and any angle. */
+for (const p of [rockPerch(0, 0, 0, 1, 0.8, true)!, logPerch(0, 0, 0, 0, 1, 2, 0.55, 0.42)!]) {
+  for (const speed of [1, 12, 60]) if (!at(p, -1.2, 0, 1, 0, speed, false)) fail(`${p.low}: stops the bike at ${speed} m/s`);
+  if (Math.abs((perchAt(p, 0, 0) ?? 0) - p.shape[0][1]) > 1e-6 || (perchAt(p, -p.wide + 1e-3, 0) ?? 1) > 0.01) fail(`${p.low}: not a smooth hump`);
+}
 /* A bike stopped at a wall that turns its front wheel into it, from every angle, throttle held: it stays on its side. */
 for (let turn = -3; turn <= 3; turn += 0.25) {
   let [x, z, yaw] = [0, 0, 0];

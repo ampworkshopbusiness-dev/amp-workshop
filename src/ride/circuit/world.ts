@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "../../config/rooms";
 import { dressHill } from "../ranges";
 import { solid } from "../terrain";
 import { isLow, plenty } from "../detail";
@@ -336,11 +337,11 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     });
   }
 
-  const setDaylight = (day: boolean, rain = false) => {
-    const lit = kit.setSky(day, rain);
+  const setDaylight = (time: TimeOfDay, rain = false) => {
+    const lit = kit.setSky(time, rain);
     for (const l of floods) l.intensity = lit;
   };
-  setDaylight(true);
+  setDaylight("day");
   kit.settle();
 
   const firm: Obstacle[] = [

@@ -123,7 +123,7 @@ import { createRiderFall } from "./riderFall";
 import { BOOST, createExtras } from "./course/extras";
 import { EXTRAS as DIRT_EXTRAS } from "./course/layout";
 import { createBossAura } from "./bossAura";
-import { COUNTDOWN, DEEDS, type Setup, type Tape } from "../config/rooms";
+import { COUNTDOWN, DEEDS, TIMES, type Setup, type Tape, type TimeOfDay } from "../config/rooms";
 import { decodeBuild, encodeBuild } from "../lib/buildShare";
 import { useMyProfile } from "../lib/progress";
 import { racers } from "../data/racers";
@@ -156,7 +156,7 @@ import { finishChances, finishPay, markPay, MARKS } from "./mountain/rewards";
 import { isUpright, turnBack, turnPhone } from "./turnPhone";
 import { createSkidTrail } from "./skidTrail";
 import { TAKE_FPS, TAKE_MAX, canSaveClips, download, startClip, type ClipSaver } from "./clipSaver";
-import { HOP, carPerch, climbs, lowCar, onPerch, perchAt, rockPerch, wayOut, type Perch } from "./climb";
+import { HOP, SEAT, carPerch, climbs, logPerch, lowCar, onPerch, perchAt, rockPerch, wayOut, type Perch } from "./climb";
 import ReplayBar, { momentName, type MomentCard, type ReplayState } from "./ReplayBar";
 import { TIP_RISK, newOverlean, overleanAngle, stepOverlean } from "./overlean";
 import { PEG_DOWN, PEG_DRAG, PEG_RISK, TIRE_LIFT, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "./pegDrag";
@@ -188,7 +188,7 @@ import { hasWebGL } from "../lib/webgl";
 import { LoadingScreen } from "./LoadingScreen";
 import { createLampShadows } from "./lampShadows";
 import { steadyMaterials } from "./steady";
-import { AFTER_DARK, createSunlight } from "./sunlight";
+import { AFTER_DARK, createSunlight, lowSun } from "./sunlight";
 import { createGlare } from "./glare";
 import { createClouds } from "./clouds";
 import { createFinish } from "./finish";
@@ -202,7 +202,6 @@ import "../styles/ride.css";
 
 type Three = typeof import("three");
 type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout" | "endo" | "wall" | "nosedive" | "flipped" | "hard" | "lowside";
-type TimeOfDay = "night" | "day";
 interface SandboxState {
   /** Game-only top speed override in mph; null follows the saved build. */
   speedMph: number | null;
@@ -216,7 +215,7 @@ interface SandboxState {
   drops: number;
   luck: number;
 }
-const SANDBOX_DEFAULT: SandboxState = { speedMph: null, torqueScale: 1, density: 1, time: "night", safe: false, drops: 1, luck: 1 };
+const SANDBOX_DEFAULT: SandboxState = { speedMph: null, torqueScale: 1, density: 1, time: "day", safe: false, drops: 1, luck: 1 };
 /* Game-only sandbox caps. 100% torque is the selected build's baseline. The strip is one long
    straight, so it can take far more than the streets can. */
 const SANDBOX_SPEED_MIN = 10;
@@ -568,8 +567,6 @@ function Ride({
   const isDrag = map === "drag";
   const isClimb = map === "mountain";
   const inTown = map === "city";
-  /** The city is ridden after dark unless the rider picks day. */
-  const usualTime: TimeOfDay = inTown ? "night" : "day";
   /** The two timed runs are ridden on the bike as built: no sandbox. */
   const isRace = isCourse || isClimb;
   const caps = isDrag ? CAPS.drag : CAPS.city;
@@ -665,11 +662,11 @@ function Ride({
   }, [ready, map]);
   /** Parts of the ride that have finished loading, for the opening screen. */
   const [stage, setStage] = useState(0);
-  const [sandbox, setSandbox] = useState<SandboxState>(() => ({ ...SANDBOX_DEFAULT, time: usualTime }));
+  const [sandbox, setSandbox] = useState<SandboxState>(SANDBOX_DEFAULT);
   const sandboxRef = useRef(sandbox);
   /* In a room the host's day, rain and traffic are everyone's. */
   const hostSky = live.room && live.room.you !== live.room.host ? live.sky : null;
-  sandboxRef.current = hostSky ? { ...sandbox, time: hostSky.day ? "day" : "night", density: hostSky.density } : sandbox;
+  sandboxRef.current = hostSky ? { ...sandbox, time: hostSky.time, density: hostSky.density } : sandbox;
   const racingNow = friendly === "room" && !!live.room?.racing && met === null;
   /** The timed maps are ridden on the bike as built, unless it is just friends riding around. Never in a race with them. */
   const noSandbox = racingNow || (isRace && !live.room);
@@ -681,7 +678,7 @@ function Ride({
   dragRef.current = { distance, opponent };
   const [drag, setDrag] = useState<{ phase: Drag.DragPhase; count: number; result: DragResult | null }>({ phase: "free", count: 0, result: null });
   const sandboxDirty =
-    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== usualTime || sandbox.safe || sandbox.drops !== 1 || sandbox.luck !== 1;
+    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== SANDBOX_DEFAULT.time || sandbox.safe || sandbox.drops !== 1 || sandbox.luck !== 1;
   /* The mountain road: which level, how the tries are going, and what the last finish came to. */
   const [climbFrom, setClimbFrom] = useState<LevelId>(startLevel === "free" ? "full" : startLevel);
   const climbRef = useRef(climbFrom);
@@ -731,7 +728,7 @@ function Ride({
     const sky = lastSky.current;
     lastSky.current = live.sky;
     if (!isMyRoom || !sky) return;
-    setSandbox((v) => ({ ...v, time: sky.day ? "day" : "night", density: sky.density }));
+    setSandbox((v) => ({ ...v, time: sky.time, density: sky.density }));
     setRainOn(sky.rain);
   }, [isMyRoom, live.sky]);
   const setupRef = useRef(setup);
@@ -1268,6 +1265,7 @@ function Ride({
       let pace = 1 / 60;
       let eased = 0;
       let picture = settingOf(settingsRef.current, "picture");
+      let shadows = settingOf(settingsRef.current, "shadows");
       renderer.setPixelRatio(sharp * picture);
       const width = host.clientWidth || window.innerWidth;
       const height = host.clientHeight || window.innerHeight;
@@ -1733,6 +1731,15 @@ function Ride({
               g2.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, Math.max(1, r * (0.14 + (j % 2) * 0.08)), 0, 6.283);
               g2.fill();
             }
+            /* Grit in it, light and dark. */
+            for (let j = 0; j < 6; j++) {
+              const a = p0.seed * 3 + j * 2.4;
+              const d = r * (0.12 + j * 0.09);
+              g2.fillStyle = j % 2 ? "rgba(255,232,184,0.35)" : "rgba(45,32,19,0.3)";
+              g2.beginPath();
+              g2.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.85, Math.max(0.7, r * 0.07), 0, 6.283);
+              g2.fill();
+            }
           }
           g2.restore();
         }
@@ -1789,6 +1796,7 @@ function Ride({
       /* Front-lift capability is recomputed per frame from the effective build or
          sandbox torque, so a sandbox torque change lifts like the matching build. */
       let appliedDay = false;
+      let appliedTime: TimeOfDay = "night";
       let appliedDensity = 1;
       /* What the last tree or post turned out to be made of. */
       let hitWhat: Stuff = "wood";
@@ -1842,10 +1850,10 @@ function Ride({
       const cityFx = missions ? createCityFx(T, scene) : null;
       const sunMap = isCircuit ? "circuit" : isCourse ? "course" : isDrag ? "drag" : isClimb ? "mountain" : "city";
       const clouds = createClouds(T, scene, { still: prefersStill(), map: sunMap, small: phone, renderer });
-      const sunlight = createSunlight(T, scene, renderer, sun, { level, map: sunMap });
+      const sunlight = createSunlight(T, scene, renderer, sun, { level, map: sunMap, shadows: settingOf(settingsRef.current, "shadows") });
       /* Corner shade, ground fog and color grading. A phone draws the picture straight to the screen. */
       const finish = phone ? null : createFinish(T, renderer, sunMap, level);
-      const lampShadows = createLampShadows(T, scene, headBeam, sun, { map: sunMap, level, glows: world.glows ?? [] });
+      const lampShadows = createLampShadows(T, scene, headBeam, sun, { map: sunMap, level, glows: world.glows ?? [], shadows: settingOf(settingsRef.current, "shadows") });
       const glare = createGlare(T, scene, modelRoot, modelRoot.getObjectByName("ub_steer_root"), { glows: world.glows ?? [], lampColor: beam.color, rich: level === "ultra" });
       /* Every picture goes through here, so the light, shadows and glare are right in crashes and replays too. */
       let drawnAt = 0;
@@ -1896,7 +1904,7 @@ function Ride({
         blur.draw(blurNow, blurTo, camera, player === null && cameraRef.current === "first");
         if (!opening) filmTake();
       };
-      if (testing) Object.assign((window as unknown as { rideInfo: object }).rideInfo, { draw, sky: (day: boolean, wet: boolean) => (sandboxRef.current = { ...sandboxRef.current, time: day ? "day" : "night" }) && applySky(day, wet) });
+      if (testing) Object.assign((window as unknown as { rideInfo: object }).rideInfo, { draw, sky: (time: TimeOfDay, wet: boolean) => (setSandbox((v) => ({ ...v, time })), setRainOn(wet)) });
       /* With no street lamps the back of the bike would be a black shape, so its own colors carry a little light. */
       const plain = new Set<import("three").MeshLambertMaterial>();
       const carryLight = (on: boolean) => {
@@ -1919,24 +1927,26 @@ function Ride({
         rivalMeshes?.dim(k);
         foeBike?.dim(k);
       };
-      const applySky = (day: boolean, wet: boolean) => {
+      const applySky = (time: TimeOfDay, wet: boolean) => {
+        const [day, low, dawn] = [time !== "night", lowSun(time), time === "sunrise"];
+        appliedTime = time;
         appliedDay = day;
         appliedRain = wet;
         dimBikes(day ? 1 : AFTER_DARK);
         if (isClimb) carryLight(!day);
         /* After dark the moon only takes the edge off: the city lights do the rest, and on the mountain the headlamp does. */
-        hemi.intensity = day ? (wet ? 1.5 : 1.35) : inTown ? 0.36 : isClimb ? 0.17 : 1.5;
-        sun.intensity = day ? (wet ? 0.9 : 3.2) : inTown ? 0.5 : isClimb ? 0.24 : 1.85;
-        sun.color.setHex(day ? (wet ? 0xdfe7ee : 0xfff0d9) : inTown || isClimb ? 0x9db4ff : 0xffffff);
+        hemi.intensity = day ? (wet ? 1.5 : (dawn ? 0.95 : low ? 0.75 : 1.35) * (low && isClimb ? 1.7 : 1)) : inTown ? 0.36 : isClimb ? 0.17 : 1.5;
+        sun.intensity = day ? (wet ? 0.9 : dawn ? 1.9 : low ? 1.6 : 3.2) : inTown ? 0.5 : isClimb ? 0.24 : 1.85;
+        sun.color.setHex(day ? (wet ? 0xdfe7ee : dawn ? 0xffcfaa : low ? 0xffa875 : 0xfff0d9) : inTown || isClimb ? 0x9db4ff : 0xffffff);
         scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
         scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
-        world.setDaylight(day, wet);
-        clouds.set(day, wet);
-        sunlight.set(day, wet);
-        finish?.set(day, wet, (scene.fog as import("three").Fog).color, sunlight.dir);
+        world.setDaylight(time, wet);
+        clouds.set(time, wet);
+        sunlight.set(time, wet);
+        finish?.set(time, wet, (scene.fog as import("three").Fog).color, sunlight.dir);
         lampShadows.set(day);
         glare.set(day, wet);
-        weather.set(wet, day);
+        weather.set(wet, day, dawn && !wet ? 0.3 : 0);
       };
       const damage = createDamage(T, scene, bikeRoot);
       const chargeFx = createChargeFx(T, bikeRoot);
@@ -2101,8 +2111,9 @@ function Ride({
         renderer.setSize(w, h);
         const sc = splatRef.current;
         if (sc) {
-          sc.width = Math.max(2, w);
-          sc.height = Math.max(2, h);
+          const fine = Math.min(window.devicePixelRatio || 1, 2);
+          sc.width = Math.max(2, Math.round(w * fine));
+          sc.height = Math.max(2, Math.round(h * fine));
         }
       };
       window.addEventListener("resize", onResize);
@@ -2564,7 +2575,7 @@ function Ride({
         if (!prefersStill()) {
           spray.step(dt, {
             x, y: y + 0.02, z, fx, fz, speed: s, grounded: pose[F.air] < 0.5, front: pose[F.nose] > 0.5, ground, rain: pose[F.wet] > 0.5,
-            pool: pose[F.pool], throttle: pose[F.throttle], slide: pose[F.slide], light: sprayLight,
+            first: cameraRef.current === "first", pool: pose[F.pool], throttle: pose[F.throttle], slide: pose[F.slide], light: sprayLight,
           });
         }
         puffClock -= dt;
@@ -3236,7 +3247,7 @@ function Ride({
         if (!room) return;
         doDeeds();
         const sky = sandboxRef.current;
-        tellPlace(() => ({ w: [clock(), sky.time === "day" ? 1 : 0, rainRef.current ? 1 : 0, sky.density], v: world.share?.() ?? [] }));
+        tellPlace(() => ({ w: [clock(), TIMES.indexOf(sky.time), rainRef.current ? 1 : 0, sky.density], v: world.share?.() ?? [] }));
       };
       const friendsHere = () => (liveNow().room ? others().filter((o) => o.bot === null) : []);
       /** A clear spot next to a friend, facing the way they face. */
@@ -3709,6 +3720,12 @@ function Ride({
         }
         const mine = settingsRef.current;
         if (settingOf(mine, "picture") !== picture) renderer.setPixelRatio(sharp * (picture = settingOf(mine, "picture")));
+        if (settingOf(mine, "shadows") !== shadows) {
+          shadows = settingOf(mine, "shadows");
+          sunlight.quality(shadows);
+          lampShadows.quality(shadows);
+          applySky(appliedTime, rainRef.current);
+        }
         fine.texture(settingOf(mine, "texture"));
         /* The loot roll has its own sounds, and the friends window covers the ride: quiet under both. */
         const rolling = !!spinRef.current && spinRef.current.phase !== "idle";
@@ -4056,7 +4073,7 @@ function Ride({
         /* Races are on the bikes as built. Riding around with friends, the sandbox is anyone's. */
         const racing = friendlyRef.current !== null && (isDrag ? strip.phase !== "free" && strip.phase !== "done" : inTown ? sprint !== null && sprint.phase !== "done" : true);
         const shown = sandboxRef.current;
-        const sb = !racing ? shown : friendlyRef.current === "room" ? { ...SANDBOX_DEFAULT, time: shown.time, density: shown.density } : SANDBOX_DEFAULT;
+        const sb = !racing ? shown : friendlyRef.current === "room" ? { ...SANDBOX_DEFAULT, time: shown.time, density: shown.density } : { ...SANDBOX_DEFAULT, time: shown.time };
         const baseSpec = specRef.current;
         /* Clamp even if a stored value bypassed the inputs. */
         const locked = isRace && !liveNow().room;
@@ -4444,22 +4461,25 @@ function Ride({
         const probeZ = next.z + fz * 0.55;
         const layerHint = vert.y + 0.6;
         const easy = god || s <= NO_CRASH;
-        /* Low enough to ride over: the nose or tail of a low car, and small rocks. */
-        if (!isCourse && !isDrag && !golden && (s > 0.6 || perch)) {
+        /* Off the road, a log or rock no taller than the seat rolls under the bike. Nothing crashes into it. */
+        const rolls = (o: ReturnType<typeof world.obstaclesNear>[number]) =>
+          o.kind === "prop" && o.h !== undefined && (isDrag ? o.what === "rock" || o.what === "log" : isClimb && !o.what) && o.h - world.heightAt(o.x, o.z, layerHint) <= SEAT;
+        /* Low enough to ride over: the nose or tail of a low car, logs and small rocks. */
+        if (!isCourse && !golden && (s > 0.6 || perch)) {
           const low: Perch[] = [];
           for (const v of world.trafficNear(next.x, next.z, 7)) if (Math.abs(v.y - vert.y) < 2.4 && lowCar(v.variant)) low.push(carPerch(`c${v.id}`, v.variant!, { x: v.x, y: v.y, z: v.z, ax: Math.cos(v.yaw), az: Math.sin(v.yaw), vx: v.vx, vz: v.vz }));
-          if (vert.y > -1.6) {
+          if (isDrag || vert.y > -1.6) {
             for (const c of world.parkedNear?.(next.x, next.z) ?? []) if (Math.abs(c.y - vert.y) < 2.4 && lowCar(c.variant)) low.push(carPerch(c.key, c.variant, c));
-            for (const o of world.obstaclesNear(next.x, next.z, 1.8)) {
-              if (o.kind !== "prop" || o.what || o.h === undefined) continue;
+            for (const o of world.obstaclesNear(next.x, next.z, isDrag ? 4 : 1.8)) {
+              if (o.kind !== "prop" || o.h === undefined || (isDrag ? !rolls(o) : o.what)) continue;
               const floor = world.heightAt(o.x, o.z, layerHint);
-              const rock = rockPerch(o.x, floor, o.z, o.r, isClimb ? o.h - floor : o.h);
+              const rock = o.what === "log" ? logPerch(o.x, floor, o.z, o.ax ?? 1, o.az ?? 0, o.long ?? o.r, o.wide ?? o.r, o.h - floor) : rockPerch(o.x, floor, o.z, o.r, isClimb || isDrag ? o.h - floor : o.h, isClimb || isDrag);
               if (rock) low.push(rock);
             }
           }
           const was = perch?.key;
           perch = low.find((q) => q.key === was && onPerch(q, state.x, state.z, 1.4)) ?? low.find((q) => climbs(q, { x: next.x, y: vert.y, z: next.z, fx, fz, speed: s, lifted: wheeliePitch > 0.15 })) ?? null;
-          if (perch && perch.key !== was && perch.ax + perch.az !== 0) audio.crash(0.25, "metal");
+          if (perch && perch.key !== was && !perch.low && perch.ax + perch.az !== 0) audio.crash(0.25, "metal");
         } else perch = null;
         /** Is this part of what the bike is riding over? */
         const rideOver = (x: number, z: number, pad = 0.9) => perch !== null && onPerch(perch, x, z, pad);
@@ -4490,11 +4510,11 @@ function Ride({
             const climb = (world.heightAt(next.x + fx * 0.5, next.z + fz * 0.5) - world.heightAt(next.x, next.z)) * 2;
             if (climb > 0.25) next.speedMps *= Math.max(0.25, 1 - dt * (climb - 0.25) * 1.15);
           }
-          /* Bushes catch the bike: they drag hard and hold it to a walking pace while it is inside one. */
+          /* Bushes slow the bike the longer it is in them: a little at the edge, more in the middle. */
           const brush = world.brushAt?.(next.x, next.z) ?? 0;
           if (brush > 0 && vert.grounded && s > 0.6) {
-            next.speedMps *= Math.exp(-dt * 3.8);
-            if (next.speedMps > 10) next.speedMps = Math.max(10, next.speedMps - Math.min(next.speedMps - 10, s * 0.9));
+            next.speedMps *= Math.exp(-dt * (1.35 + 0.55 * brush));
+            if (next.speedMps > 10) next.speedMps -= next.speedMps * 0.4 * dt;
             jolt = Math.max(jolt, 0.03 * brush);
             splashClock -= dt;
             if (splashClock <= 0) {
@@ -4648,7 +4668,7 @@ function Ride({
           const solid = (x: number, z: number): boolean => {
             const [px, pz] = [x + fx * 0.55, z + fz * 0.55];
             if (world.outOfBounds(px, pz) || world.inWater(px, pz, layerHint) || (!rideOver(px, pz) && world.collides(px, pz, 0.42, layerHint))) return true;
-            if ((isDrag || vert.y >= -1.6) && world.obstaclesNear(px, pz, 1.4).some((o) => !rideOver(o.x, o.z, 0) && !(o.h !== undefined && vert.y > o.h + 0.5) && Math.hypot(px - o.x, pz - o.z) < 0.45 + o.r)) return true;
+            if ((isDrag || vert.y >= -1.6) && world.obstaclesNear(px, pz, 1.4).some((o) => !rideOver(o.x, o.z, 0) && !rolls(o) && !(o.h !== undefined && vert.y > o.h + 0.5) && Math.hypot(px - o.x, pz - o.z) < 0.45 + o.r)) return true;
             return world.trafficNear(px, pz, 6).some((v) => {
               if (perch?.key === `c${v.id}`) return false;
               if (Math.abs(v.y - vert.y) > 2.2) return false;
@@ -4724,7 +4744,7 @@ function Ride({
             }
             /* Static obstacles: trees, rocks and lamp posts, none of them down in a tunnel. */
             for (const o of !isDrag && vert.y < -1.6 ? [] : world.obstaclesNear(probeX, probeZ, 1.4)) {
-              if ((o.h !== undefined && vert.y > o.h + 0.5) || rideOver(o.x, o.z, 0)) continue;
+              if ((o.h !== undefined && vert.y > o.h + 0.5) || rideOver(o.x, o.z, 0) || rolls(o)) continue;
               const ox = probeX - o.x;
               const oz = probeZ - o.z;
               const od = Math.hypot(ox, oz) || 1;
@@ -5111,16 +5131,16 @@ function Ride({
           appliedDensity = sb.density;
           world.setTrafficDensity(sb.density);
         }
-        const day = sb.time === "day";
+        const day = sb.time !== "night";
         const wet = rainRef.current;
-        if (day !== appliedDay || wet !== appliedRain) applySky(day, wet);
+        if (sb.time !== appliedTime || wet !== appliedRain) applySky(sb.time, wet);
         weather.step(dt, elapsed, sheltered);
         if (!prefersStill()) {
           const ground = isClimb && climbWorld?.map.inCreek(next.x, next.z) ? "water" : surface;
           const rain = wet && !sheltered;
           spray.step(dt, {
             x: next.x, y: groundY, z: next.z, fx, fz, speed: s, grounded: vert.grounded, front: !wheelieWasUp, ground, rain: rain || inMud,
-            pool: rain ? weather.puddle(next.x, next.z) : 0, throttle: input.throttle, slide: nextSlide, light: (sprayLight = day ? (wet ? 0.8 : 1) : inCity ? 0.55 : isClimb ? 0.26 : 0.75),
+            pool: rain ? weather.puddle(next.x, next.z) : 0, first: cameraRef.current === "first", throttle: input.throttle, slide: nextSlide, light: (sprayLight = day ? (wet ? 0.8 : 1) : inCity ? 0.55 : isClimb ? 0.26 : 0.75),
           });
         }
         clouds.step(camera.position.x, isClimb ? vert.y : 0, camera.position.z, clock());
@@ -5639,7 +5659,7 @@ function Ride({
         frame(last + 1);
       };
       try {
-        applySky(sandboxRef.current.time === "day", rainRef.current);
+        applySky(sandboxRef.current.time, rainRef.current);
         sunlight.look();
         fine.scan(moves);
         unsteady = steadyMaterials(T, scene);
@@ -6095,6 +6115,7 @@ function Ride({
               </div>
               {pick("picture")}
               {pick("texture")}
+              {pick("shadows")}
               <div className="ride-select-row">
                 <span id="ride-fx">Speed effects</span>
                 <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-fx" aria-checked={effects} onClick={toggleEffects} />
@@ -6135,7 +6156,7 @@ function Ride({
               </label>
               <p className="ride-select-note">{BRAKE_SETUPS[brakeSetup].blurb}</p>
               </Drawer>
-              <Drawer title={words.options.world} value={`${(hostSky ? hostSky.day : sandbox.time === "day") ? "Day" : "Night"}, ${(rain ? words.options.rain : words.options.clear).toLowerCase()}`}>
+              <Drawer title={words.options.world} value={`${words.options.times[hostSky?.time ?? sandbox.time]}, ${(rain ? words.options.rain : words.options.clear).toLowerCase()}`}>
               <label className="ride-select-row">
                 <span>{words.options.weather}</span>
                 <select className="ride-select" disabled={!!hostSky} value={rain ? "rain" : "clear"} onChange={(e) => pickRain(e.target.value === "rain")}>
@@ -6145,15 +6166,18 @@ function Ride({
               </label>
               <p className="ride-select-note">{hostSky ? liveWords.hostSky : words.options.rainNote}</p>
               <label className="ride-select-row">
-                <span>Time of day</span>
+                <span>{words.options.time}</span>
                 <select
                   className="ride-select"
                   disabled={!!hostSky}
-                  value={hostSky ? (hostSky.day ? "day" : "night") : sandbox.time}
+                  value={hostSky?.time ?? sandbox.time}
                   onChange={(e) => setSandbox((v) => ({ ...v, time: e.target.value as TimeOfDay }))}
                 >
-                  <option value="night">Night</option>
-                  <option value="day">Day</option>
+                  {(["sunrise", "day", "sunset", "night"] as const).map((t) => (
+                    <option key={t} value={t}>
+                      {words.options.times[t]}
+                    </option>
+                  ))}
                 </select>
               </label>
               {isClimb ? (
@@ -6359,7 +6383,7 @@ function Ride({
               <button
                 type="button"
                 className="ride-btn ride-sandbox-reset"
-                onClick={() => setSandbox({ ...SANDBOX_DEFAULT, time: usualTime })}
+                onClick={() => setSandbox(SANDBOX_DEFAULT)}
                 disabled={!sandboxDirty}
               >
                 Reset to saved build
