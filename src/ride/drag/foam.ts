@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { BEND_GLSL } from "./layout";
 
 type Three = typeof import("three");
 
@@ -8,7 +9,7 @@ type Three = typeof import("three");
  * steep over the shallows, break, and push a wash up the sand. `at.x` is metres out to sea from the
  * sheet's edge, `at.y` is along the shore. The waves, the wet sand and the foam on the rocks all use this.
  */
-export const SWELL_GLSL = /* glsl */ `
+export const SWELL_GLSL = /* glsl */ `${BEND_GLSL}
 uniform float seaClock;
 /* x: where in the wave, 0 on the crest, below 0 on its front. y: how big this wave is. z: which wave. */
 vec3 swell(vec2 at){

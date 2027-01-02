@@ -42,7 +42,7 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
     vertexShader: `uniform float uAt; varying vec3 vAt; varying vec2 vSea; ${SWELL_GLSL}
       void main(){
         vSea = vec2(position.x, position.z + uAt);
-        vec4 w = modelMatrix * vec4(position.x, seaUp(vSea), position.z, 1.0); vAt = w.xyz;
+        vec4 w = modelMatrix * vec4(position.x + seaBend(vSea.y), seaUp(vSea), position.z, 1.0); vAt = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `uniform float uLine; varying vec3 vAt; varying vec2 vSea; ${SWELL_GLSL} ${FOAM_GLSL} ${SEA_GLSL}

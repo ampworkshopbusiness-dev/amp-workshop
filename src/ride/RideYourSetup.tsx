@@ -144,6 +144,7 @@ import { createGuide, type GuideStep } from "./guide";
 import { createRivalMeshes } from "./course/rivalMeshes";
 import type { CourseWorld } from "./course/world";
 import * as Drag from "./drag/layout";
+import { SHELF, shelfAt } from "./drag/overlooks";
 import { createBikeFleet } from "./npcBikes";
 import { createMissions, type MissionEvent, type MissionSave, type Missions } from "./city/missions";
 import { createPickups } from "./city/pickups";
@@ -813,6 +814,8 @@ function Ride({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState(false);
   const veilRef = useRef<HTMLDivElement | null>(null);
+  /** Set by the Respawn button or its key, read by the ride on its next picture. */
+  const respawnRef = useRef(false);
   /** The blue under-water tint over the view; on while the camera is below the sea. */
   const waterRef = useRef<HTMLDivElement | null>(null);
   /** Water and mud thrown onto the first-person view: it sticks to the screen and dries away. */
@@ -1147,6 +1150,11 @@ function Ride({
       if (k === "Escape" || k === "p" || k === "P") {
         e.preventDefault();
         if (!e.repeat) togglePause();
+        return;
+      }
+      if (rootRef.current?.hasAttribute("data-down") && (k === "r" || k === "R" || k === "Enter" || k === " ")) {
+        e.preventDefault();
+        if (!e.repeat) respawnRef.current = true;
         return;
       }
       if (!inTown && (k === "r" || k === "R")) {
@@ -1909,20 +1917,19 @@ function Ride({
       const boosted = (n: number) => Math.round(n * (powers?.times("coins", memberRef.current) ?? 1));
       const goldPay = (n: number) => boosted((n * (powers?.times("gold", memberRef.current) ?? 2)) / 2);
 
-      /* Crash state: the bike tumbles by itself (no rider avatar), then respawns. */
+      /* Crash state: the bike tumbles by itself (no rider avatar), then lies there until the rider asks to get up. */
       let crashing = false;
       let crashT = 0;
-      /** How long the ending lasts, seconds. Short on the mountain, where every crash is a new try. */
-      const downFor = () => (friendlyRef.current === "room" ? 1.9 : isClimb ? 1.9 : isCourse || isDrag ? 2.4 : 2.7) + (plunged ? 2.2 : 0);
-      /** This crash went over an edge, so it gets the time to reach the bottom. */
-      let plunged = false;
+      /** Seconds since the rider asked to get up, or -1 while nobody has. */
+      let rising = -1;
       /** The sea has already been hit in this tumble, so it splashes once. */
       let splashed = false;
       const goDown = () => {
         crashing = true;
-        plunged = false;
         splashed = false;
         crashT = 0;
+        rising = -1;
+        respawnRef.current = false;
         if (burnBoxRef.current) for (const k of ["line", "on"]) flag(burnBoxRef.current, k, "0");
         rootEl?.setAttribute("data-down", "");
       };
@@ -2757,11 +2764,12 @@ function Ride({
         }
         setClimbed({ paid: climbPaid, time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.floor(cleanShare(climb) * 100), slips: slipsOf(climb).length });
       };
-      /** The tumble is over: back to the start on the mountain, back on the road anywhere else. */
-      const crashOver = () => {
-        const left = downFor() - crashT;
-        if (left < 1 && veilRef.current) flag(veilRef.current, "on", "1");
-        if (left > 0) return;
+      /** The rider pressed Respawn: a short fade, then back to the start on the mountain, back on the road anywhere else. */
+      const crashOver = (real: number) => {
+        if (rising < 0 && !respawnRef.current) return;
+        if (rising < 0 && veilRef.current) flag(veilRef.current, "on", "1");
+        rising = Math.max(0, rising) + real;
+        if (rising < 0.35) return;
         /* Against friends a crash costs its time, not the whole road. */
         if (isClimb && friendlyRef.current !== "room" && !roamRef.current) startClimb();
         else respawn();
@@ -3092,7 +3100,7 @@ function Ride({
             })
           : isDrag
             ? foe
-              ? [[foeDesign, foe.finish ?? 0, foeX, 0, -foe.s, 0, 0, 0, foe.speed, 0, foe.s]]
+              ? [[foeDesign, foe.finish ?? 0, foeX + Drag.bend(-foe.s), Drag.rise(-foe.s), -foe.s, Drag.heading(-foe.s), 0, 0, foe.speed, 0, foe.s]]
               : []
             : pack.map((r) => [r.design, r.finish ?? 0, ...packPose(r)]);
       let blipOthers: Blip[] = [];
@@ -3260,7 +3268,11 @@ function Ride({
         const sent = friendlyRef.current === "vs" ? vsRef.current : null;
         if (sent) {
           const pose = tapeAt(sent, clock ?? (run.phase === "done" || strip.phase === "done" || climb?.phase === "done" || sprint?.phase === "done" ? 1e9 : 0));
-          if (pose && isDrag) pose[0] = foeX;
+          if (pose && isDrag) {
+            pose[0] = foeX + Drag.bend(pose[2]);
+            pose[1] = Math.max(pose[1], Drag.rise(pose[2]));
+            pose[3] = Drag.heading(pose[2]);
+          }
           /* Side by side or not drawn: two bikes in one spot hide each other. */
           if (pose && Math.hypot(pose[0] - state.x, pose[2] - state.z) > 1.3) list.push({ key: "vs", name: sent.name, choices: buildOf(sent.build, 0), pose, color: "#59d8ff" });
         }
@@ -3382,16 +3394,17 @@ function Ride({
         const lift = foe.down || strip.phase === "count" ? 0 : foe.finish !== null ? (foe.speed > 9 ? 0.4 : 0) : Math.min(0.5, powerLift(foe.accel, foe.speed, foe.topMph * MPH_TO_MPS));
         const nose = (foeNose += (lift - foeNose) * Math.min(1, dt * 5));
         const burning = strip.phase === "count" && spinsAt(foe.start, strip.count);
+        const [foeZ, foeIn, foeUp, foeYaw] = [-foe.s, foeX + Drag.bend(-foe.s), Drag.rise(-foe.s), Drag.heading(-foe.s)];
         if (burning) smokeFoes(dt, [{ x: foeX, y: 0, z: -foe.s, yaw: 0 }]);
-        hear({ id: "foe", x: foeX, z: -foe.s, speed: foe.speed, top: foe.topMph * MPH_TO_MPS, slip: burning ? 1 : 0, scrape: foe.down ? Math.min(1, foe.speed / 6) : 0 });
+        hear({ id: "foe", x: foeIn, z: foeZ, speed: foe.speed, top: foe.topMph * MPH_TO_MPS, slip: burning ? 1 : 0, scrape: foe.down ? Math.min(1, foe.speed / 6) : 0 });
         foeSpin -= ((burning ? 36 : foe.speed) * dt) / WHEEL_R;
-        foeTurn.setFromEuler(new T.Euler(over, Math.PI / 2, 0, "YZX"));
+        foeTurn.setFromEuler(new T.Euler(over, Math.PI / 2 - foeYaw, Math.atan(Drag.climbAt(foeZ)), "YZX"));
         /* The nose comes up about the rear axle, not the middle of the bike. */
-        foeAt.makeTranslation(foeX, 0.02 + over * 0.14, -foe.s).multiply(new T.Matrix4().makeRotationFromQuaternion(foeTurn));
+        foeAt.makeTranslation(foeIn, foeUp + 0.02 + over * 0.14, foeZ).multiply(new T.Matrix4().makeRotationFromQuaternion(foeTurn));
         foeAt.multiply(new T.Matrix4().makeTranslation(-0.635, 0, 0)).multiply(new T.Matrix4().makeRotationZ(nose)).multiply(new T.Matrix4().makeTranslation(0.635, 0, 0));
         foeBike.place(foeDesign, 0, foeAt, foeSpin);
         foeBike.commit();
-        aura?.step(dt, foeBoss ? { x: -Drag.LANE_X, y: 0.02, z: -foe.s, yaw: 0, speed: foe.speed } : null);
+        aura?.step(dt, foeBoss ? { x: foeIn, y: foeUp + 0.02, z: foeZ, yaw: foeYaw, speed: foe.speed } : null);
       };
       let foeSpin = 0;
       let foeNose = 0;
@@ -3753,7 +3766,6 @@ function Ride({
           bikeBody.step(dt);
           bikeBody.place(bikeRoot);
           audio.setSkid(0);
-          if (!plunged && (isDrag || isClimb) && crashGroundY - bikeBody.pos.y > 2.5) plunged = true;
           /* A bike that falls or slides into the sea throws up one splash: spray, rings and the sound.
              The splash is at the surface; where the water has a surface of its own, use that. */
           const seaTop = world.waterTop;
@@ -3823,7 +3835,7 @@ function Ride({
             testNotes.camClip = "0";
             camInit = false;
             draw();
-            crashOver();
+            crashOver(real);
             return;
           }
           if (cameraRef.current === "first") {
@@ -3847,7 +3859,7 @@ function Ride({
               camera.position.z + crashFw.z * 10,
             );
             draw();
-            crashOver();
+            crashOver(real);
             return;
           }
           {
@@ -3892,7 +3904,7 @@ function Ride({
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           draw();
-          crashOver();
+          crashOver(real);
           return;
         }
 
@@ -4004,6 +4016,10 @@ function Ride({
                 : ((map.levelAt(spot.s + 6) - map.levelAt(spot.s - 6)) / 12) * Math.cos(state.yaw - map.yawAt(spot.s));
             specNow = gradeSpec(specNow, grade);
           }
+        } else if (isDrag && strip.phase === "free" && vert.grounded) {
+          /* Hills are felt on a free ride. A race leaves them out, so times still compare with the ones already on the board. */
+          const [dx, dz] = [Math.sin(state.yaw) * 3, -Math.cos(state.yaw) * 3];
+          specNow = gradeSpec(specNow, (world.heightAt(state.x + dx, state.z + dz) - world.heightAt(state.x - dx, state.z - dz)) / 6);
         }
         /* What lifts the front wheel. A pad or a perfect start pushes the bike along, but never flips it. */
         let lift = specNow;
@@ -4071,11 +4087,18 @@ function Ride({
         steerNow = easeSteer(steerNow, peg.dir ? pegSteer(peg, input.steer) : input.steer, state.speedMps, dt * settingOf(mine, "steering"));
         const driveInput = { ...input, steer: steerNow, throttle: input.throttle * stoppieDrive };
         const underfoot = testNotes.surface;
-        if (isDrag && strip.phase !== "free" && Math.abs(state.x) <= Drag.HALF_WIDTH) {
-          /* In a race, dead straight on the pavement: the bars do less as speed builds, and the bike
-             lines itself up again. In free roam it steers like any bike, on the road or off it. */
-          driveInput.steer = steerNow / (1 + (state.speedMps / 18) ** 2);
-          if (!input.steer) state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw)) * Math.exp(-dt * 2.2);
+        if (isDrag && vert.grounded && Math.abs(state.x - Drag.bend(state.z)) <= Drag.HALF_WIDTH) {
+          const way = Drag.heading(state.z);
+          const off = Math.atan2(Math.sin(state.yaw - way), Math.cos(state.yaw - way));
+          const racing = strip.phase !== "free";
+          /* The bike follows the sweep of the road by itself in a race, and on a free ride once it is too fast to be steered round it. */
+          const hold = racing ? 1 : Math.abs(off) < 0.35 ? clampNum((state.speedMps - 45) / 45, 0, 1) : 0;
+          state.yaw += (Drag.heading(state.z - Math.cos(state.yaw) * state.speedMps * dt) - way) * hold;
+          if (racing) {
+            /* The bars do less as speed builds, and the bike lines itself up again. In free roam it steers like any bike. */
+            driveInput.steer = steerNow / (1 + (state.speedMps / 18) ** 2);
+            if (!input.steer) state.yaw -= off * (1 - Math.exp(-dt * 2.2));
+          }
         }
         const loose = underfoot === "dirt" || underfoot === "grass";
         const wetNow = rainRef.current && !sheltered;
@@ -4394,7 +4417,8 @@ function Ride({
           /* Off the pavement is sand, then the cliff, the beach and the sea. The hillside on the left
              can be climbed: a steep one scrubs speed, but it never throws the bike. Only a face too
              steep to ride (caught by wallAhead below) stops it. */
-          const off = Drag.HALF_WIDTH + Drag.SAND;
+          const off = Drag.HALF_WIDTH + Drag.SAND + SHELF * shelfAt(next.z);
+          const side = next.x - Drag.bend(next.z);
           if (vert.grounded && s > 2) {
             const climb = (world.heightAt(next.x + fx * 0.5, next.z + fz * 0.5) - world.heightAt(next.x, next.z)) * 2;
             if (climb > 0.25) next.speedMps *= Math.max(0.25, 1 - dt * (climb - 0.25) * 1.15);
@@ -4414,7 +4438,7 @@ function Ride({
           /* The sea: wade through the shallows with spray and drag while the water is below the seat.
              A fast bike skips off the surface like a stone and loses speed each time; once it is slow,
              or plunges in steeply, or the water comes over the seat, it goes under. */
-          if (next.x > off && world.inWater(probeX, probeZ)) {
+          if (side > off && world.inWater(probeX, probeZ)) {
             const seaTop = world.waterTop ?? world.heightAt(probeX, probeZ) + 0.15;
             const depth = seaTop - world.heightAt(probeX, probeZ);
             if (!wading) {
@@ -4475,9 +4499,9 @@ function Ride({
             planing = false;
           }
           /* Over the seaward lip the bike leaves the ground and falls. Until then it rides the sand. */
-          if (next.x > off + 1.2 && next.x < off + 42 && vert.grounded) vert = { ...vert, grounded: false, vy: Math.min(vert.vy, 0) };
+          if (side > off + 1.2 && side < Drag.HALF_WIDTH + Drag.SAND + 42 && vert.grounded) vert = { ...vert, grounded: false, vy: Math.min(vert.vy, 0) };
           /* Far up the hillside, out of sight of the strip: turn the rider back. */
-          if (next.x < -260) {
+          if (side < -260) {
             next.x = state.x;
             next.z = state.z;
             next.speedMps *= Math.max(0, 1 - dt * 5);
@@ -4754,9 +4778,9 @@ function Ride({
         traveled += s * dt;
         safeClock += dt;
         const nextSurface = world.surfaceAt(next.x, next.z, layerHint);
-        if (safeClock > 0.6 && s > 0.5 && nextSurface === "road" && (isClimb || vert.y < 3.4)) {
+        if (safeClock > 0.6 && s > 0.5 && nextSurface === "road" && (isClimb || isDrag || vert.y < 3.4)) {
           safeClock = 0;
-          safe = isDrag ? { x: clampNum(next.x, -6, 6), z: next.z, yaw: 0 } : { x: next.x, z: next.z, yaw: next.yaw };
+          safe = isDrag ? { x: Drag.bend(next.z) + clampNum(next.x - Drag.bend(next.z), -6, 6), z: next.z, yaw: Drag.heading(next.z) } : { x: next.x, z: next.z, yaw: next.yaw };
           safeHintY = vert.y + 0.6;
         }
 
@@ -4765,7 +4789,7 @@ function Ride({
         const wasUp = !vert.grounded;
         /* Mud drags at the wheels until the bike is crawling. */
         if (inMud && vert.grounded && state.speedMps > 7) state.speedMps -= 2.5 * dt;
-        const vr = isCourse ? driveCourse(from, state, vert, dt, track) : rideGround(from, state, vert, heightHere, dt, next.speedMps, isClimb ? HUG : nextSurface === "road" && vert.y > 0.6 ? deckHug(s) : 0);
+        const vr = isCourse ? driveCourse(from, state, vert, dt, track) : rideGround(from, state, vert, heightHere, dt, next.speedMps, isClimb ? HUG : nextSurface === "road" && (isDrag || vert.y > 0.6) ? deckHug(s) : 0);
         vert = perch && !vr.state.grounded && vr.state.vy > HOP ? { ...vr.state, vy: HOP } : vr.state;
         const groundY = heightHere(next.x, next.z);
         const slope = groundPitch(next.x, next.z, fx, fz, heightHere);
@@ -5239,7 +5263,7 @@ function Ride({
           /* First person: a gentle shake that grows with speed, 40% softer than the first pass.
              Knocks and landings add a little on top. */
           const speedShake = (clampNum(mph / 200, 0, 1) * 0.0134) * (vert.grounded ? 1 : 0.35);
-          const kick = Math.min(0.028, jolt * 0.35 + speedShake) * 0.6;
+          const kick = Math.min(0.028, jolt * 0.35 + speedShake) * 0.36;
           if (!still && effectsRef.current && settingOf(mine, "shake") && kick > 0.0004) {
             camera.position.x += Math.sin(elapsed * 67 + 0.7) * kick * 0.6;
             camera.position.y += Math.sin(elapsed * 83) * kick * 0.85;
@@ -5248,9 +5272,9 @@ function Ride({
             camera.rotateY(Math.sin(elapsed * 89) * kick * 0.42);
             camera.rotateZ(Math.sin(elapsed * 63 + 0.4) * kick * 0.65);
           }
-          camera.position.y += rise * 0.8;
-          camera.rotateX(tipUp * 0.9);
-          camera.rotateZ(roll * 0.7);
+          camera.position.y += rise * 0.48;
+          camera.rotateX(tipUp * 0.54);
+          camera.rotateZ(roll * 0.42);
           jolt *= Math.exp(-real * 7);
           camInit = false;
         } else {
@@ -5301,16 +5325,16 @@ function Ride({
           testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
           testNotes.camClip = tClear < 0.999 ? "1" : "0";
           if (!still && effectsRef.current && settingOf(mine, "shake") && jolt > 0.004) {
-            camera.position.y += Math.sin(elapsed * 47) * jolt * 0.5;
-            camera.position.x += Math.sin(elapsed * 61 + 1) * jolt * 0.3;
+            camera.position.y += Math.sin(elapsed * 47) * jolt * 0.35;
+            camera.position.x += Math.sin(elapsed * 61 + 1) * jolt * 0.21;
           }
           jolt *= Math.exp(-real * 7);
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           if (!still) camera.rotateZ(-(laid.dir ? tilt.rotation.z : next.leanRad) * 0.08);
-          camera.position.y += rise * 0.75;
-          camera.rotateX(tipUp * 0.3);
-          camera.rotateZ(roll * 0.35);
+          camera.position.y += rise * 0.52;
+          camera.rotateX(tipUp * 0.21);
+          camera.rotateZ(roll * 0.25);
           testNotes.zoom = camZoom.toFixed(2);
           testNotes.orbit = orbitYaw.toFixed(2);
         }
@@ -6850,6 +6874,12 @@ function Ride({
           )}
 
           <div className="ride-veil" ref={veilRef} aria-hidden="true" />
+          {crash && !replay ? (
+            <button type="button" className="ride-btn ride-respawn" onClick={() => (respawnRef.current = true)}>
+              {words.respawnCta}
+              {touch ? null : <kbd>R</kbd>}
+            </button>
+          ) : null}
           <canvas className="ride-splat" ref={splatRef} aria-hidden="true" />
           <div className="ride-water" ref={waterRef} data-on="0" aria-hidden="true" />
           {guide && !crash && (

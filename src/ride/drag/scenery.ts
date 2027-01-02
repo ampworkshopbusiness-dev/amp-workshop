@@ -2,7 +2,7 @@ import type * as THREE from "three";
 import type { Obstacle } from "../city/layout";
 import { SUN_NIGHT } from "../sunlight";
 import { cliffHeight, cliffTrail, landHeight } from "./land";
-import { HALF_WIDTH, SAND, STRIP_LENGTH } from "./layout";
+import { HALF_WIDTH, SAND, STRIP_LENGTH, bend, lifted, rise } from "./layout";
 import { SEA_ROCK } from "./rockFoam";
 
 type Three = typeof import("three");
@@ -33,6 +33,11 @@ export function createScenery(
       obj.rotation.set(0, 0, 0);
       obj.scale.set(1, 1, 1);
       place(i);
+      /* Made for a straight, level road: moved onto the real one. */
+      if (to === root) {
+        obj.position.x += bend(obj.position.z);
+        obj.position.y = lifted(obj.position.y, obj.position.z);
+      }
       obj.updateMatrix();
       m.setMatrixAt(i, obj.matrix);
       if (tint) m.setColorAt(i, tint(i));
@@ -243,10 +248,10 @@ export function createScenery(
     g.add(beam);
     lights.push(beam);
     g.scale.setScalar(3.4);
-    g.position.set(E + 165, o.dropTo + 5, z);
+    g.position.set(E + 165 + bend(z), o.dropTo + 5, z);
     root.add(g);
     /* The rock is about 72 m across at the waterline. */
-    solids.push({ x: E + 165, z, r: 72, h: o.dropTo + 24, kind: "prop", what: "island" });
+    solids.push({ x: E + 165 + bend(z), z, r: 72, h: o.dropTo + 24, kind: "prop", what: "island" });
   }
 
   /* Boats out past the surf. */
@@ -265,7 +270,7 @@ export function createScenery(
     const dx = Math.sin(b.turn);
     const dz = Math.cos(b.turn);
     for (const f of [-3.1, 0, 3.1])
-      solids.push({ x: b.x + dx * f * b.k, z: b.z + dz * f * b.k, r: 1.9 * b.k, h: o.dropTo - 2.5 + 0.7 * b.k, kind: "prop", what: "boat" });
+      solids.push({ x: b.x + bend(b.z) + dx * f * b.k, z: b.z + dz * f * b.k, r: 1.9 * b.k, h: o.dropTo - 2.5 + 0.7 * b.k, kind: "prop", what: "boat" });
   }
 
   /* ---- big ships far out on the water: container ships, tankers and a ferry, crossing slowly past the coast */
@@ -477,6 +482,8 @@ export function createScenery(
         obj.rotation.set(0, -a + (i % 2 ? Math.PI : 0), (i % 2 ? 1 : -1) * 0.3);
         obj.scale.set(1, 1 + 1.6 * Math.max(0, Math.sin(now * 5 + i * 1.7)) * (Math.sin(now * 0.4 + i) > 0.4 ? 1 : 0), 1);
         obj.updateMatrix();
+        obj.matrix.elements[12] += bend(obj.position.z);
+        obj.matrix.elements[13] += rise(obj.position.z);
         gulls.setMatrixAt(i, obj.matrix);
       }
       gulls.instanceMatrix.needsUpdate = true;
@@ -491,7 +498,7 @@ export function createScenery(
       lights.forEach((l, i) => (l.rotation.y = now * 0.7 + i));
       glitter.forEach((m, i) => {
         /* Only where there is water to shine on. */
-        const wet = x + m.position.x > E + 45 ? 1 : 0;
+        const wet = x + m.position.x - bend(z + m.position.z) > E + 45 ? 1 : 0;
         (m.material as THREE.MeshBasicMaterial).opacity = wet * (0.1 + 0.42 * Math.max(0, Math.sin(now * (1.3 + (i % 7) * 0.23) + i * 2.1)));
       });
     },

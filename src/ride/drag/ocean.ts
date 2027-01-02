@@ -3,6 +3,7 @@ import type { TimeOfDay } from "../../config/rooms";
 import { lowSun, sunAt } from "../sunlight";
 import { noiseSheet } from "../terrain";
 import { foamSheet } from "./foam";
+import { BEND_GLSL } from "./layout";
 
 type Three = typeof import("three");
 
@@ -27,7 +28,7 @@ vec3 seaUnderColor(vec3 at, float foam){
 }
 vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   vec3 to = cameraPosition - at; float far = length(to); vec3 V = to / far;
-  float out0 = at.x - seaShore;
+  float out0 = at.x - seaBend(at.z) - seaShore;
   vec4 big = texture2D(seaNoise, at.xz * 0.00071 + 0.2);
   vec4 mid = texture2D(seaNoise, at.zx * 0.0043 + seaClock * 0.0009);
   float calm = exp(-far / 520.0);
@@ -100,9 +101,9 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     uniforms,
     side: T.DoubleSide,
     vertexShader: "varying vec3 vAt; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `varying vec3 vAt; uniform vec3 seaWaves; uniform float seaWide, seaClock; ${SEA_GLSL}
+    fragmentShader: `varying vec3 vAt; uniform vec3 seaWaves; uniform float seaWide, seaClock; ${BEND_GLSL} ${SEA_GLSL}
       void main(){
-        float d = vAt.x - seaWaves.x;
+        float d = vAt.x - seaBend(vAt.z) - seaWaves.x;
         if (d < -4.0 || (d < seaWide && vAt.z < seaWaves.y && vAt.z > seaWaves.z)) discard;
         gl_FragColor = vec4(gl_FrontFacing ? seaColor(vAt, vec3(0.0, 1.0, 0.0), 0.0, 0.0) : seaUnderColor(vAt, 0.0), 1.0);
         #include <colorspace_fragment>

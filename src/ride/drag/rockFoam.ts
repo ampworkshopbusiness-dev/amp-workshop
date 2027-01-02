@@ -67,7 +67,7 @@ export function createRockFoam(T: Three, root: THREE.Object3D, o: { level: numbe
     vertexShader: `attribute float away; uniform float uShore, uLevel; varying float vAway; varying vec2 vSea; ${SWELL_GLSL}
       void main(){
         vAway = away;
-        vSea = vec2(position.x - uShore, position.z);
+        vSea = vec2(position.x - seaBend(position.z) - uShore, position.z);
         vec4 w = viewMatrix * vec4(position.x, uLevel + seaUp(vSea), position.z, 1.0);
         gl_Position = projectionMatrix * w;
         /* Drawn a little nearer than it is, so the wave sheet under it never covers it. */

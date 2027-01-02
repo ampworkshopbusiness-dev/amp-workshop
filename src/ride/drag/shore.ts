@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { FOAM_GLSL, SWELL_GLSL } from "./foam";
+import { BEND_GLSL } from "./layout";
 
 type Three = typeof import("three");
 
@@ -15,9 +16,9 @@ export function createShoreMat(T: Three, o: { sea: Record<string, THREE.IUniform
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    vertexShader: `varying float vX; varying float vZ;
+    vertexShader: `${BEND_GLSL} varying float vX; varying float vZ;
       void main(){
-        vX = position.x; vZ = position.z;
+        vX = position.x - seaBend(position.z); vZ = position.z;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `uniform sampler2D seaNoise; uniform float seaDay, seaLight, uLine, uShore; uniform vec3 seaLow, seaHigh; ${SWELL_GLSL} ${FOAM_GLSL}
