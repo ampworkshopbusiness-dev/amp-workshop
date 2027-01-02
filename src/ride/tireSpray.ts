@@ -94,15 +94,18 @@ export function createTireSpray(T: Three, scene: THREE.Scene, renderer: THREE.We
         vec4 p = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * p;
         vNear = uFirst * (1.0 - smoothstep(1.0, 8.0, -p.z));
-        gl_PointSize = (1.0 + vNear * 0.35) * min(aLook.x * projectionMatrix[1][1] * uHigh * 0.5 / max(0.2, -p.z), uHigh * 0.3);
-        vTone = aTone; vA = aLook.y * smoothstep(0.25, 0.9, -p.z); vSoft = step(0.12, aLook.x);
+        gl_PointSize = (1.0 + vNear * 0.6) * min(aLook.x * projectionMatrix[1][1] * uHigh * 0.5 / max(0.2, -p.z), uHigh * 0.3);
+        /* Smaller than three dots across turns to hard squares, so it is drawn bigger and fainter. */
+        float dots = gl_PointSize;
+        gl_PointSize = aLook.x > 0.0 ? max(dots, 3.0) : 0.0;
+        vTone = aTone; vA = aLook.y * smoothstep(0.25, 0.9, -p.z) * min(1.0, dots / 3.0); vSoft = step(0.12, aLook.x);
       }`,
     fragmentShader: `
       varying vec3 vTone; varying float vA; varying float vSoft; varying float vNear;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        float a = mix(1.0 - smoothstep(0.7, 1.0, r), (1.0 - r) * (1.0 - r), vSoft);
-        a = mix(a, min(a, (1.0 - smoothstep(0.1, 1.0, r)) * 0.85), vNear);
+        float a = mix(1.0 - smoothstep(0.35, 1.0, r), (1.0 - r) * (1.0 - r), vSoft);
+        a = mix(a, min(a, exp(-4.0 * r * r) * (1.0 - r * r) * 0.9), vNear);
         if (r > 1.0 || vA * a < 0.004) discard;
         gl_FragColor = vec4(vTone, vA * a);
         #include <colorspace_fragment>

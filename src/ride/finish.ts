@@ -27,6 +27,13 @@ const NIGHT: Record<SunMap, Grade> = {
   drag: { low: [0.94, 0.99, 1.12], high: [1.02, 1, 1], contrast: 0.12, color: 1.06 },
   mountain: { low: [0.96, 1, 1.06], high: [1.03, 1, 0.96], contrast: 0.08, color: 1.03 },
 };
+/** What the hour adds to the map's own grade, like a film stock: cool shadows against warm light. */
+const MOOD: Record<TimeOfDay, Grade> = {
+  sunrise: { low: [0.94, 0.99, 1.1], high: [1.07, 1, 0.91], contrast: 0.12, color: 1.1 },
+  day: { low: [0.96, 1, 1.05], high: [1.03, 1, 0.97], contrast: 0.1, color: 1.06 },
+  sunset: { low: [0.92, 0.95, 1.15], high: [1.09, 0.98, 0.88], contrast: 0.14, color: 1.12 },
+  night: { low: [0.93, 0.98, 1.1], high: [1.04, 1, 0.98], contrast: 0.07, color: 1.08 },
+};
 /** Fog lying on the ground: how thick, how far up it reaches, and the level it lies at. */
 const MIST: Record<SunMap, { day: number; night: number; tall: number }> = {
   city: { day: 0.0012, night: 0.0052, tall: 9 },
@@ -118,7 +125,7 @@ void main(){
   c = clamp(c, 0.0, 1.0);
   c = mix(c, c * c * (3.0 - 2.0 * c), film.x);
   vec2 q = vUv - 0.5;
-  c *= 1.0 - dot(q, q) * 0.3;
+  c *= 1.0 - dot(q, q) * 0.42;
   gl_FragColor = vec4(c + (jig - 0.5) / 255.0, 1.0);
 }`;
 
@@ -215,9 +222,10 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
       const [day, dawn, dusk] = [time !== "night", time === "sunrise", time === "sunset"];
       const g = (day ? DAY : NIGHT)[map];
       dim = rain && !day && !ultra;
-      f.low.value.set(...g.low);
-      f.high.value.set(...g.high);
-      f.film.value.set(rain ? g.contrast * 0.6 : g.contrast, rain && day ? 0.92 : g.color);
+      const mood = MOOD[time];
+      f.low.value.set(...g.low).multiply(ahead.set(...mood.low));
+      f.high.value.set(...g.high).multiply(ahead.set(...mood.high));
+      f.film.value.set((g.contrast + mood.contrast * (map === "mountain" ? 0.3 : 1)) * (rain ? 0.6 : 1), rain && day ? 0.95 : g.color * mood.color);
       const m = MIST[map];
       thick = (day ? m.day : m.night) * (rain ? 1.7 : dawn ? 1.8 : dusk ? 1.3 : 1);
       f.mist.value.set(thick, m.tall, 0, 0);
@@ -226,7 +234,7 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
       /* The signs color the fog they stand in. */
       if (map === "city" && !day) f.fogTint.value.set(0.2, 0.09, 0.29);
       c.setHex(day ? (rain ? 0x1c2022 : dawn ? 0xffcf98 : dusk ? 0xff9c66 : 0xffd9a0) : 0x1a2438);
-      f.sunTint.value.set(c.r, c.g, c.b).multiplyScalar(day ? 0.34 : 0.4);
+      f.sunTint.value.set(c.r, c.g, c.b).multiplyScalar(day ? (dawn || dusk ? 0.46 : 0.34) : 0.4);
       f.sunDir.value.copy(sun).normalize();
       f.sunAt.value.z = day && !rain ? 1 : 0;
     },

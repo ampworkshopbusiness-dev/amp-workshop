@@ -49,22 +49,39 @@ void main(){
 }`;
 
 const SKY = /* glsl */ `
-varying vec3 vDir; uniform sampler2D clouds; uniform vec3 sun, sunTint, ambTint, haze, halo, horizonTint; uniform float amount, turn, horizonGlow;
+varying vec3 vDir; uniform sampler2D clouds; uniform vec3 sun, sunTint, ambTint, haze, halo, horizonTint; uniform vec3 top, toward, away; uniform float wash, amount, turn, horizonGlow;
 void main(){
   vec3 d = normalize(vDir);
   if (d.y < -0.02) discard;
   float el = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
   vec4 c = texture2D(clouds, vec2(atan(d.z, d.x) / 6.2831853 + turn, pow(el, 0.588235)));
-  vec3 col = sunTint * c.r + ambTint * c.g;
-  /* A low sun lights the clouds near the horizon from underneath. */
-  col += horizonTint * c.r * horizonGlow * (1.0 - smoothstep(0.03, 0.6, d.y));
-  float low = 1.0 - smoothstep(0.02, 0.3, d.y);
-  col = mix(col, haze, low * 0.72);
-  float a = c.a * amount * smoothstep(0.0, 0.07, d.y);
   float near = max(0.0, dot(d, sun));
+  /* 1 on the sun's side of the sky, 0 opposite: fire on one side, cool color on the other. */
+  float side = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(sun.xz));
+  float fire = side * side;
+  vec3 col = sunTint * mix(away * 1.4, vec3(1.0), mix(1.0, fire, wash)) * c.r + ambTint * c.g;
+  /* A low sun lights the clouds near the horizon from underneath. */
+  col += horizonTint * c.r * horizonGlow * (1.0 - smoothstep(0.03, 0.6, d.y)) * (0.35 + 1.1 * fire);
+  /* Thin edges in front of the sun light up like a lining. */
+  col += sunTint * c.a * (1.0 - c.a) * 3.2 * pow(near, 10.0);
+  float low = 1.0 - smoothstep(0.02, 0.3, d.y);
+  col = mix(col, mix(haze, toward, wash * fire * 0.6), low * 0.72);
+  float a = c.a * amount * smoothstep(0.0, 0.07, d.y);
+  /* The color of the open sky: deep overhead, glowing toward the sun, and the haze of the map right at the horizon. */
+  vec3 open = mix(mix(away, toward, fire), top, smoothstep(0.02, 0.62, d.y));
+  float w = wash * mix(0.5 * fire, 0.85, smoothstep(0.0, 0.22, d.y)) * smoothstep(-0.02, 0.05, d.y) * (1.0 - a);
   vec3 glow = halo * (0.5 * pow(near, 400.0) + 0.13 * pow(near, 40.0) + 0.06 * pow(near, 6.0)) * (1.0 - 0.75 * a);
-  gl_FragColor = vec4(LINES(col) * a + glow, a);
+  gl_FragColor = vec4(LINES(col) * a + LINES(open) * w + glow, a + w);
 }`;
+
+/** The open sky at each hour: overhead, toward the sun, and away from it. `dark` is night away from the city. */
+const SKIES: Record<TimeOfDay | "dark", [number, number, number]> = {
+  sunrise: [0x3f74b4, 0xffb765, 0xe0a3b5],
+  day: [0x0f4da6, 0x9fcbec, 0x6fb0e4],
+  sunset: [0x2c2f78, 0xff7430, 0x9a4f96],
+  night: [0x070a30, 0x2c1250, 0x101a52],
+  dark: [0x040a22, 0x1b2b52, 0x0b1a38],
+};
 
 /** The sky's own light and everything in it: the cloud picture on a dome, the glow round the sun, and the light and reflections both throw on the world. */
 export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; map: SunMap; small: boolean; renderer: THREE.WebGLRenderer }) {
@@ -111,6 +128,10 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
     halo: { value: new T.Color() },
     horizonTint: { value: new T.Color() },
     horizonGlow: { value: 0 },
+    top: { value: new T.Color() },
+    toward: { value: new T.Color() },
+    away: { value: new T.Color() },
+    wash: { value: 0 },
     amount: { value: 1 },
     turn: { value: 0 },
   };
@@ -127,7 +148,7 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
       blendSrc: T.OneFactor,
       blendDst: T.OneMinusSrcAlphaFactor,
       vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: SKY.replace("LINES(col)", light ? "col" : "linearToOutputTexel(vec4(col, 1.0)).rgb"),
+      fragmentShader: SKY.replace("LINES(col)", light ? "col" : "linearToOutputTexel(vec4(col, 1.0)).rgb").replace("LINES(open)", light ? "open" : "linearToOutputTexel(vec4(open, 1.0)).rgb"),
     }));
     const m = new T.Mesh(domeGeo, mat);
     m.renderOrder = -9;
@@ -169,17 +190,22 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
       bake(time);
       u.sun.value.set(...sunAt(map, time)).normalize();
       u.haze.value.copy((scene.fog as THREE.Fog).color);
-      u.halo.value.setHex(day ? (rain ? 0x20262b : 0xffdf9f) : neon ? 0x000000 : 0x0b1120);
-      u.sunTint.value.setHex(day ? (rain ? 0x9aa3aa : 0xfff3df) : neon ? 0x3d2350 : dark ? 0x0b0e15 : 0x3c4866).multiplyScalar(day && !rain ? 1.5 : 1);
+      u.halo.value.setHex(day ? (rain ? 0x20262b : 0xd9b87c) : neon ? 0x000000 : 0x0b1120);
+      u.sunTint.value.setHex(day ? (rain ? 0x9aa3aa : 0xfff3df) : neon ? 0x3d2350 : dark ? 0x0b0e15 : 0x3c4866).multiplyScalar(day && !rain ? 1.25 : 1);
       u.ambTint.value.setHex(day ? (rain ? 0x4d565e : 0x8ba6c4) : neon ? 0x180d2c : dark ? 0x04060a : 0x0c1120);
       if (low) {
         if (!rain) u.halo.value.setHex(dawn ? 0xffb27c : 0xffa06a).multiplyScalar(dawn ? 0.6 : 1);
-        u.sunTint.value.setHex(dawn ? 0xffc79c : 0xd682a5).multiplyScalar(dawn ? 0.82 : 1.05);
-        u.ambTint.value.setHex(dawn ? 0x8e92ad : 0x65518e);
+        u.sunTint.value.setHex(dawn ? 0xffc88f : 0xff8a52).multiplyScalar(dawn ? 1 : 1.3);
+        u.ambTint.value.setHex(dawn ? 0x7f8cb4 : 0x54488a);
         if (rain) (u.sunTint.value.lerp(new T.Color(0x9aa3aa), 0.4), u.ambTint.value.lerp(new T.Color(0x4d565e), 0.4));
         u.horizonTint.value.setHex(dawn ? 0xffc184 : 0xff867b);
       }
-      u.horizonGlow.value = low ? (rain ? 0.22 : 0.4) : 0;
+      u.horizonGlow.value = low ? (rain ? 0.22 : 0.5) : 0;
+      const [top, toward, away] = SKIES[time === "night" && !neon ? "dark" : time];
+      u.top.value.setHex(top);
+      u.toward.value.setHex(toward);
+      u.away.value.setHex(away);
+      u.wash.value = (low ? 1 : day ? 0.85 : 0.5) * (rain ? 0.3 : 1);
       u.amount.value = rain ? 1 : day ? 0.97 : 0.85;
       if (!maker) return;
       back.low.value.copy(u.haze.value);

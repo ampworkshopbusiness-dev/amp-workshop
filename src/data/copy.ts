@@ -545,6 +545,7 @@ export const copy = {
         oddsNote: "These are the exact chances used. Spins come from parts you find and races you finish, and can't be bought.",
         tiers: { common: "Common", uncommon: "Uncommon", rare: "Rare", epic: "Epic", legendary: "Legendary", mythic: "Mythic" },
       },
+      beachTrail: { name: "Old Fish Trail", hint: "follow the gulls" },
       overlook: { plaque: "PACIFIC OVERLOOK", sign: "OVERLOOK", park: "P" },
       dragTitle: "Coast drag strip",
       dragBody: "A dead straight coast road, sandbox wide open to 500 mph. Race a computer bike.",
