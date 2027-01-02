@@ -12,6 +12,7 @@ type Pen = CanvasRenderingContext2D;
 
 const SIZE = 512;
 
+export { texture as printed };
 function texture(T: Three, draw: (g: Pen, n: number) => void, repeat = false, wide = 1): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = SIZE * wide;

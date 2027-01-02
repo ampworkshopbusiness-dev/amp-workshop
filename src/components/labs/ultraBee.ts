@@ -31,6 +31,7 @@ import type * as THREE from "three";
 import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
+import { drawVentedPlate } from "./ventedPlate";
 import { batteryTexture, batteryUv, carbonTexture, plateTexture, plateUv, seatCoverOf, seatTexture, seatUv, skinTexture, skinUv, wrapUv } from "./bikeTextures";
 import { PEG_AT, drawCaliper, drawPack, drawPedal, drawPeg, drawPegHanger, drawRotorGuard, drawSeatRibs, drawShock } from "./hardware";
 import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
@@ -539,7 +540,21 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   }
   const windowed = lamp === "stock";
   const plateSrc = addons?.[`plate_${looks.plateId}${windowed ? "_window" : ""}`];
-  if (addons && plateSrc) {
+  if (addons && looks.plateId === "vented") {
+    /* Bare polished metal whatever the bike's color. */
+    const metal = (hex: number, map?: THREE.Texture | null) => {
+      const m = finish({ part: "frame", hex, metal: 0.95, rough: 0.1, extra: map ? { map } : undefined });
+      m.userData.fixedColor = true;
+      return m;
+    };
+    const map = drawVentedPlate(
+      T,
+      { design: looks.plateDesignId, windowed, high },
+      { face: (print) => metal(0xe3e7ec, print), wire: metal(0xaab0b8), clamp: metal(0xd9dee4), strap: mHardware, bolt: metal(0x1668e8), socket: metal(0xc9752e) },
+      (geo, m, name) => void put("frame")(geo, m, name, steerRoot),
+    );
+    if (map) target.trackGeometry(map);
+  } else if (addons && plateSrc) {
     const map = plateTexture(T, looks.plateDesignId, windowed);
     const carbon = looks.plateDesignId === "carbon";
     const mPlate = finish({ part: "frame", hex: map ? 0xffffff : 0x17191d, metal: carbon ? 0.35 : 0.1, rough: carbon ? 0.3 : 0.2, extra: map ? { map } : undefined }, true);

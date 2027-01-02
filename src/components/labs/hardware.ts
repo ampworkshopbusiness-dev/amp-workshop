@@ -273,7 +273,7 @@ function rounded<P extends THREE.Path>(path: P, pts: [number, number][], r: numb
   return path;
 }
 /** Several small shapes as one mesh. */
-function fuse(T: Three, list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function fuse(T: Three, list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
   const out = new T.BufferGeometry();
   for (const key of ["position", "normal"]) {
