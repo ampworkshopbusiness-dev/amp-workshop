@@ -1082,22 +1082,35 @@ function cutOpening(T: Three, geo: THREE.BufferGeometry, outline: [number, numbe
 /** How far the lower run hangs for this much play, in metres. */
 const chainHang = (mm: number) => 0.017 * (mm / TUNE_STOCK.slackMm);
 
-/** A small painted sky and floor for chrome to mirror. */
+/** A painted sky, far hills and ground for chrome to mirror. The hard dark line at the horizon is what makes metal read as chrome and not as white paint. */
 function mirrorTexture(T: Three): THREE.CanvasTexture {
+  const [W, H] = [1024, 512];
   const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 128;
+  c.width = W;
+  c.height = H;
   const g = c.getContext("2d");
   if (g) {
-    const sky = g.createLinearGradient(0, 0, 0, 128);
-    for (const [at, color] of [[0, "#ffffff"], [0.3, "#c9d8ea"], [0.47, "#eef4fb"], [0.5, "#20262f"], [0.62, "#3a424d"], [1, "#0c0f14"]] as const) sky.addColorStop(at, color);
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    for (const [at, color] of [[0, "#16365f"], [0.2, "#3f74ab"], [0.38, "#a9cbe6"], [0.475, "#ffffff"], [0.5, "#f4f1ea"], [0.505, "#15181c"], [0.56, "#2a2724"], [0.7, "#6d6358"], [0.84, "#3a3632"], [1, "#101214"]] as const) sky.addColorStop(at, color);
     g.fillStyle = sky;
-    g.fillRect(0, 0, 256, 128);
-    /* Two long lamps overhead give the hard highlights that read as chrome. */
+    g.fillRect(0, 0, W, H);
+    /* Hills standing up over the horizon, the same height at both ends so the seam does not show. */
+    g.fillStyle = "#1d2329";
+    g.beginPath();
+    g.moveTo(0, H * 0.51);
+    for (let x = 0; x <= W; x += 8) {
+      const a = (x / W) * Math.PI * 2;
+      g.lineTo(x, H * (0.478 - 0.022 * Math.sin(a * 3 + 1) - 0.014 * Math.sin(a * 7)));
+    }
+    g.lineTo(W, H * 0.51);
+    g.fill();
+    /* Thin bright clouds give the streaks that run along a tube. */
     g.fillStyle = "#ffffff";
-    for (const x of [30, 150]) g.fillRect(x, 26, 64, 9);
-    g.fillStyle = "#7fb2ff";
-    g.fillRect(100, 48, 34, 14);
+    for (const [x, y, w, h] of [[90, 120, 230, 12], [420, 168, 150, 8], [610, 96, 270, 14], [860, 176, 120, 7]]) {
+      g.beginPath();
+      g.ellipse(x + w / 2, y, w / 2, h, 0, 0, Math.PI * 2);
+      g.fill();
+    }
   }
   const map = new T.CanvasTexture(c);
   map.mapping = T.EquirectangularReflectionMapping;

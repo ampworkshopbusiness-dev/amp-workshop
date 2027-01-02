@@ -59,9 +59,9 @@ export const SECTION = 48;
 /** The viewpoints: a straight, level lot beside the road where the hill falls away and the valley is
     open. Found by checking the sight lines over the real hills. Metres along the road, and the side. */
 export const VIEWS: [number, 1 | -1][] = [[1930, 1], [3910, -1], [5810, -1], [8090, -1], [9650, 1], [11550, 1]];
-/** Half as long as it is, how far out it reaches past the gravel, and the taper at each end. */
 /** How deep the dips in the road are. */
 const ROLL = 2;
+/** Half as long as it is, how far out it reaches past the gravel, and the taper at each end. */
 export const LOT = { half: 21, deep: 13, ramp: 14 };
 export interface Lot {
   s: number;
@@ -97,10 +97,25 @@ export function readMountain(buffer: ArrayBuffer) {
     }
   }
   const length = (n - 1) * step;
+  const at = (i: number, k: number) => road[Math.min(n - 1, Math.max(0, i)) * 3 + k];
+  const X = (i: number) => at(i, 0);
+  const Z = (i: number) => at(i, 1);
+  const yaws = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const y = Math.atan2(X(i + 1) - X(i - 1), -(Z(i + 1) - Z(i - 1)));
+    yaws[i] = i ? yaws[i - 1] + Math.atan2(Math.sin(y - yaws[i - 1]), Math.cos(y - yaws[i - 1])) : y;
+  }
+  /** One over the radius, positive to the right. */
+  const bends = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let k = -2; k <= 2; k++) sum += (yaws[Math.min(n - 1, Math.max(0, i + (k + 1) * FINER))] - yaws[Math.min(n - 1, Math.max(0, i + (k - 1) * FINER))]) / (2 * head.step);
+    bends[i] = sum / 5;
+  }
   /* The map's heights are smoothed over hundreds of meters. The dips and crests you feel on the real road are put back:
-     level at both ends, beside the overlooks, over the creeks, at the side roads and where the road doubles back beside itself. */
+     level at both ends, beside the overlooks, over the creeks, at the side roads, round tight bends and where the road doubles back beside itself. */
   const calm = (s: number): number => {
-    let k = Math.min(ease((s - 70) / 90), ease((length - 70 - s) / 90));
+    let k = Math.min(ease((s - 70) / 90), ease((length - 70 - s) / 90), 1 - ease((Math.abs(bends[Math.round(s / step)]) - 0.025) / 0.035));
     for (const [v] of VIEWS) k = Math.min(k, ease((Math.abs(s - v) - LOT.half - LOT.ramp - 8) / 70));
     for (const [a, b] of bridges) k = Math.min(k, ease((Math.max(a - s, s - b) - 12) / 50));
     for (const r of sides) k = Math.min(k, ease((Math.abs(s - r.s) - 16) / 50));
@@ -123,22 +138,6 @@ export function readMountain(buffer: ArrayBuffer) {
   /* The lowest point of the road is zero, so nothing here looks like a tunnel to the ride. */
   let floor = Infinity;
   for (let i = 0; i < n; i++) floor = Math.min(floor, road[i * 3 + 2]);
-
-  const at = (i: number, k: number) => road[Math.min(n - 1, Math.max(0, i)) * 3 + k];
-  const X = (i: number) => at(i, 0);
-  const Z = (i: number) => at(i, 1);
-  const yaws = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const y = Math.atan2(X(i + 1) - X(i - 1), -(Z(i + 1) - Z(i - 1)));
-    yaws[i] = i ? yaws[i - 1] + Math.atan2(Math.sin(y - yaws[i - 1]), Math.cos(y - yaws[i - 1])) : y;
-  }
-  /** One over the radius, positive to the right. */
-  const bends = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    let sum = 0;
-    for (let k = -2; k <= 2; k++) sum += (yaws[Math.min(n - 1, Math.max(0, i + (k + 1) * FINER))] - yaws[Math.min(n - 1, Math.max(0, i + (k - 1) * FINER))]) / (2 * head.step);
-    bends[i] = sum / 5;
-  }
   const mix = (a: ArrayLike<number>, s: number) => {
     const u = Math.min(n - 1.001, Math.max(0, s / step));
     const i = Math.floor(u);

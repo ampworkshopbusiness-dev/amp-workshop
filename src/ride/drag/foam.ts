@@ -23,7 +23,7 @@ float seaUp(vec2 at){
   float stand = exp(-over * over);
   float body = exp(-w.x * w.x * (w.x < 0.0 ? 1.0 + 2.6 * stand : 0.6));
   float roll = (1.3 * body * w.y - 0.36) * (0.75 + 0.8 * stand) * smoothstep(2.0, 50.0, at.x);
-  float cross = 0.17 * sin(at.x * 0.071 + at.y * 0.047 + seaClock * 0.7) + 0.09 * sin(at.x * 0.19 - at.y * 0.11 + seaClock * 1.2);
+  float cross = 0.25 * sin(at.x * 0.071 + at.y * 0.047 + seaClock * 0.7) + 0.14 * sin(at.x * 0.19 - at.y * 0.11 + seaClock * 1.2);
   float wash = 0.3 * sin(0.9 * sin(at.y * 0.022) + 0.5 * sin(at.y * 0.057 + 2.0) + seaClock * 0.92 + 1.2) + 0.05 * sin(at.y * 0.21 + seaClock * 0.5);
   return (roll + cross * smoothstep(8.0, 40.0, at.x)) * (1.0 - smoothstep(560.0, 780.0, at.x)) + wash * (1.0 - smoothstep(0.0, 34.0, at.x));
 }
@@ -41,8 +41,8 @@ float foamWeb(vec2 at){
   return 0.58 * texture2D(seaFoam, p * 0.052).r + 0.42 * texture2D(seaFoam, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.139).g;
 }
 float foamAt(float web, float much){ return smoothstep(0.92 - much, 1.22 - much, web) * smoothstep(0.02, 0.2, much); }
-/* Thick foam is lumpy: lit on top, blue-grey in the hollows. */
-vec3 foamColor(float web, float much, float day){ return mix(vec3(0.55, 0.68, 0.74), vec3(0.93, 0.96, 0.96), smoothstep(0.0, 0.62, web + 0.25 * (1.0 - much))) * (0.13 + 0.87 * day); }
+/* Thick foam is lumpy: lit on top, blue-grey in the hollows. After dark, tiny sea life in it glows blue where the water is stirred up. */
+vec3 foamColor(float web, float much, float day){ return mix(vec3(0.55, 0.68, 0.74), vec3(0.93, 0.96, 0.96), smoothstep(0.0, 0.62, web + 0.25 * (1.0 - much))) * (0.13 + 0.87 * day) + vec3(0.02, 0.34, 0.5) * (1.0 - day) * smoothstep(0.25, 0.95, much) * (0.65 + 0.35 * sin(seaClock * 1.3 + web * 9.0)); }
 `;
 
 /** The bubble web, as a tile: big cells in red, small ones in green. */

@@ -1512,14 +1512,17 @@ function Ride({
         solid(part, hex, opts) {
           /* One material per part and colour: two parts that happen to share a colour
              still keep separate materials, so recolouring one never touches another. */
-          const o = (opts ?? {}) as { map?: Texture; transparent?: boolean; opacity?: number; depthWrite?: boolean; emissive?: number; emissiveIntensity?: number; side?: Side };
-          const key = `s:${part}:${hex}:${o.map?.uuid ?? ""}:${o.opacity ?? 1}:${o.emissive ?? 0}:${o.side ?? 0}`;
+          const o = (opts ?? {}) as { metalness?: number; envMap?: Texture; map?: Texture; transparent?: boolean; opacity?: number; depthWrite?: boolean; emissive?: number; emissiveIntensity?: number; side?: Side };
+          /* Chrome is the one finish that is nothing without its reflection. The light on the bike still dims it after dark. */
+          const mirror = o.metalness === 1 ? o.envMap : undefined;
+          const key = `s:${part}:${hex}:${o.map?.uuid ?? ""}:${mirror?.uuid ?? ""}:${o.opacity ?? 1}:${o.emissive ?? 0}:${o.side ?? 0}`;
           let m = gameMats.get(key);
           if (!m) {
             m = new T.MeshLambertMaterial({
               color: hex,
               map: o.map ?? null,
               side: o.side ?? T.FrontSide,
+              ...(mirror ? { envMap: mirror, reflectivity: 1, combine: T.MultiplyOperation } : null),
               ...(o.transparent ? { transparent: true, opacity: o.opacity, depthWrite: o.depthWrite } : null),
               ...(o.emissive ? { emissive: o.emissive, emissiveIntensity: o.emissiveIntensity } : null),
             });
