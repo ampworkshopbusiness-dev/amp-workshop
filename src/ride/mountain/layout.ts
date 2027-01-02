@@ -522,6 +522,10 @@ export function readMountain(buffer: ArrayBuffer) {
     if (farm)
       for (const [n, [a, r, wide, deep]] of footprints(farm.q.kind).entries())
         if (Math.abs(farm.a - a) < wide / 2 + 0.5 && farm.r > r - 0.5 && farm.r < r + deep + 0.5) return farm.q.level + steadRoof(farm.q.kind, n, wide, farm.a - a);
+    /* The low stone wall round a viewpoint. */
+    const spot = locate(x, z);
+    const extra = spot ? lotAt(spot.s, spot.d) : 0;
+    if (extra > 2.4 && Math.abs(Math.abs(spot.d) - HALF_WIDTH - SHOULDER - extra + 0.35) < 0.7) return levelAt(spot.s) + 0.57;
     return null;
   };
   const collides = (x: number, z: number, r: number): boolean => {

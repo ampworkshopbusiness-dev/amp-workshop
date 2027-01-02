@@ -2,6 +2,8 @@
  * Racing friends: what the page and the room server say to each other. Shared by src/, functions/
  * and rooms/, so there is one place that knows the limits. No chat: names, builds and positions only.
  */
+import { itemValue } from "./coins";
+
 export const ROOM_MAX = 5;
 export const ROOM_MAPS = ["city", "course", "drag", "mountain", "circuit", "serpent", "needle"] as const;
 export type RoomMap = (typeof ROOM_MAPS)[number];
@@ -71,7 +73,20 @@ export const SHARE_HZ = 4;
 /** Something one rider did to the place, which everyone else's page does too: what, then where and how. */
 export const DEEDS = { ram: 1, prop: 2, smash: 3, parked: 4, crack: 5, tree: 6, strike: 7 } as const;
 
-export type FromServer = RoomState | { t: "go" } | ({ t: "w" } & Shared) | { t: "e"; i: number; e: number[] } | { t: "p"; i: number; p: Pose; b?: number[][] };
+/** From the owner's console, through the server only: never passed on from a page. An item is its unlock id. */
+export type Gift = { kind: Countable; n: number } | { kind: "item"; id: string };
+/** What is given by the number, and the most in one gift. Member is days of membership. The console and the server both hold to it. */
+export const GIFT_MOST = { coins: 100_000, loot: 20, blueprints: 100, member: 365 } as const;
+export type Countable = keyof typeof GIFT_MOST;
+export function cleanGift(v: unknown): Gift | null {
+  const { kind, n, id } = (v ?? {}) as { kind?: unknown; n?: unknown; id?: unknown };
+  if (kind === "item") return typeof id === "string" && itemValue(id) > 0 ? { kind, id } : null;
+  if (typeof kind !== "string" || !Object.hasOwn(GIFT_MOST, kind)) return null;
+  const what = kind as Countable;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 && n <= GIFT_MOST[what] ? { kind: what, n } : null;
+}
+
+export type FromServer = RoomState | { t: "go" } | { t: "gift"; gift: Gift } | ({ t: "w" } & Shared) | { t: "e"; i: number; e: number[] } | { t: "p"; i: number; p: Pose; b?: number[][] };
 
 const LIMIT = 1e6;
 const numbers = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < LIMIT);

@@ -1014,6 +1014,23 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
           const yaw = -c.yaw;
           return { id: c.id, kind: "car", variant: c.variant, x: c.x, y: c.y, z: c.z, yaw, speed: c.speed, radius: spec.wid / 2, halfLen: Math.max(0, spec.len / 2 - spec.wid / 2), vx: Math.cos(yaw) * c.speed, vz: Math.sin(yaw) * c.speed };
         }),
+    bringTraffic(x, z, n) {
+      const me = map.locate(x, z);
+      if (!me || words) return 0;
+      let came = 0;
+      for (const c of cars.filter((q) => q.on).sort((a, b) => Math.abs(b.s - me.s) - Math.abs(a.s - me.s))) {
+        if (came >= n || Math.abs(c.s - me.s) < 110) break;
+        for (let far = 34; far < 110; far += 12) {
+          const s = me.s + way * far * (came % 3 === 2 ? -1 : 1);
+          if (s < 30 || s > map.length - 30 || cars.some((o) => o !== c && Math.abs(o.s - s) < 11)) continue;
+          Object.assign(c, { s, dir: came % 2 ? way : -way, speed: 9, held: 0 });
+          pose(c);
+          came++;
+          break;
+        }
+      }
+      return came;
+    },
     setTrafficDensity(scale) {
       density = scale;
     },

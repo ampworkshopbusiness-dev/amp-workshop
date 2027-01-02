@@ -1,4 +1,5 @@
 import { SUB_PREFIX, hmacHex, type Env } from "./lib";
+import { GIFT_SUB, giftRuns } from "./gifts";
 import { getSubscription } from "./stripe";
 
 /**
@@ -27,6 +28,7 @@ export async function looksOpen(env: Env, input: unknown): Promise<boolean> {
   if (code.length !== 8) return false;
   const sub = await env.AMP_DEV.get(LOOKS_PREFIX + code, "text");
   if (!sub) return false;
+  if (sub.startsWith(GIFT_SUB)) return giftRuns(env, sub);
   const live = await getSubscription(env, sub);
   if (live.ok && live.data) return ACTIVE.has(String(live.data.status ?? ""));
   /* Stripe can't be reached: go by what its last message said. */

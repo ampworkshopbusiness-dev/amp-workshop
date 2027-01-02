@@ -23,6 +23,7 @@ import {
   updateSubscription,
   type StripeSubscription,
 } from "../stripe";
+import { giftedUntil } from "../gifts";
 import { looksCode } from "../looks";
 
 /**
@@ -133,8 +134,21 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       { "cache-control": "no-store" },
     );
   }
+  /* A membership the owner gave to this Google account. A paid one is shown first while it runs. */
+  const gift = await giftedUntil(env, signedInAs);
+  const gifted = async () =>
+    json(
+      {
+        ...view({ configured, google, signedInAs, signedInName, active: true, status: "gift", plan: "gift", email: signedInAs, periodEnd: gift.end }),
+        expiresInDays: Math.ceil((gift.end - Date.now()) / 86_400_000),
+        looksCode: await looksCode(env, gift.sub),
+      },
+      200,
+      { "cache-control": "no-store" },
+    );
   const member = await readMember(request, env);
   if (!member) {
+    if (gift.end) return gifted();
     return json(
       { ...view({ configured, google, signedInAs, signedInName }), expiresInDays: 0 },
       200,
@@ -189,6 +203,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         });
   }
 
+  if (!data.active && gift.end) return gifted();
   data.configured = configured;
   data.google = google;
   data.signedInAs = signedInAs;

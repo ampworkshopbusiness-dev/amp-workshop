@@ -30,6 +30,14 @@ export interface BikeFleet {
   dispose(): void;
 }
 
+/** For a bike that turns up in the middle of a ride: a little work each frame, one bike after another. */
+export interface Pace {
+  gentle(): boolean;
+  after: Promise<unknown>;
+}
+/** Corners worked through before looking at the clock again. */
+const BITE = 1500;
+
 /** How far off a bike turns into its simple version, in meters. */
 const FAR_BIKE = 17;
 
@@ -43,7 +51,7 @@ const SKIP = /bolt|nut$|pads|cable|connectors|mount|display|bulb|shunt/;
  * Dense parts are thinned to `grain` metres: nobody rides close enough to a car-length-away bike
  * to count the facets on its motor.
  */
-export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBike[], slots: number, grain = 0.006): BikeFleet {
+export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBike[], slots: number, grain = 0.006, pace?: Pace): BikeFleet {
   const root = new T.Group();
   parent.add(root);
   const owned: { dispose(): void }[] = [];
@@ -74,7 +82,9 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
   /* Remembered, so a bike built after dark comes out as dark as the rest. */
   const own = new Map<THREE.MeshLambertMaterial, THREE.Color>();
   let shade = 1;
-  const fold = (built: ReturnType<typeof buildBikeModel>, design: number) => {
+  /* Stops for breath at every `yield`, so a friend joining never holds the picture still. */
+  function* fold(built: ReturnType<typeof buildBikeModel>, design: number): Generator<void> {
+    const done: Draw[] = [];
     built.root.updateMatrixWorld(true);
     const inv = { body: new T.Matrix4(), steer: new T.Matrix4(), front: new T.Matrix4(), rear: new T.Matrix4() };
     for (const [role, wheel] of [["front", built.frontWheel], ["rear", built.rearWheel]] as const) {
@@ -103,7 +113,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       return role;
     };
     /** Corners that share a cell become one, and triangles that close up are dropped. */
-    const thin = (geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color, role: Role) => {
+    const thin = function* (geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color, role: Role): Generator<void> {
       const out = plain[role];
       const pos = geo.getAttribute("position");
       const nor = geo.getAttribute("normal");
@@ -111,6 +121,10 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       const cells = new Map<string, { id: number; n: number; p: THREE.Vector3; q: THREE.Vector3 }>();
       const of: { id: number }[] = [];
       for (let i = 0; i < pos.count; i++) {
+        if (i % BITE === BITE - 1) {
+          yield;
+          nm.getNormalMatrix(m);
+        }
         v.fromBufferAttribute(pos, i).applyMatrix4(m);
         const p = v.clone();
         const q = v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().clone();
@@ -135,6 +149,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       const total = idx ? idx.count : pos.count;
       const seen = new Set<string>();
       for (let i = 0; i < total; i += 3) {
+        if (i % (BITE * 3) === 0) yield;
         const [a, b, c] = [0, 1, 2].map((k) => of[idx ? idx.getX(i + k) : i + k].id);
         if (a === b || b === c || a === c) continue;
         const key = [a, b, c].sort((x, y) => x - y).join();
@@ -161,10 +176,11 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       else for (let i = 0; i < pos.count; i++) out.i.push(from + i);
     };
     /** The same corners joined up more simply: every one within `cell` meters of another shares its place. */
-    const simpler = (d: { p: number[]; i: number[] }, g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry => {
+    const simpler = function* (d: { p: number[]; i: number[] }, g: THREE.BufferGeometry, cell: number): Generator<void, THREE.BufferGeometry> {
       const first = new Map<string, number>();
       const to = new Uint32Array(d.p.length / 3);
       for (let k = 0; k < to.length; k++) {
+        if (k % BITE === 0) yield;
         const key = `${Math.round(d.p[k * 3] / cell)},${Math.round(d.p[k * 3 + 1] / cell)},${Math.round(d.p[k * 3 + 2] / cell)}`;
         const at = first.get(key);
         if (at === undefined) first.set(key, (to[k] = k));
@@ -173,6 +189,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       const seen = new Set<string>();
       const index: number[] = [];
       for (let k = 0; k < d.i.length; k += 3) {
+        if (k % (BITE * 3) === 0) yield;
         const [a, b, c] = [to[d.i[k]], to[d.i[k + 1]], to[d.i[k + 2]]];
         if (a === b || b === c || a === c) continue;
         const key = [a, b, c].sort((x, y) => x - y).join();
@@ -207,17 +224,18 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       for (let i = 0; i < slots; i++) mesh.setMatrixAt(i, off);
       owned.push(mesh);
       root.add(mesh);
-      draws[design].push({ mesh, role });
+      done.push({ mesh, role });
       return mesh;
     };
-    built.root.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || SKIP.test(mesh.name)) return;
+    const parts: THREE.Mesh[] = [];
+    built.root.traverse((o) => void ((o as THREE.Mesh).isMesh && !SKIP.test(o.name) && parts.push(o as THREE.Mesh)));
+    for (const mesh of parts) {
+      yield;
       const role = roleOf(mesh);
       const mat = mesh.material as THREE.MeshLambertMaterial;
       /* Clear parts are left off, except a fairing's screen, which is drawn smoked. */
       const screen = /screen$/.test(mesh.name);
-      if (!role || Array.isArray(mesh.material) || (mat.transparent && !screen)) return;
+      if (!role || Array.isArray(mesh.material) || (mat.transparent && !screen)) continue;
       if (screen) mat.color.setHex(0x1b2531);
       const at = inv[role].clone().multiply(mesh.matrixWorld);
       const many = mesh as THREE.InstancedMesh;
@@ -235,9 +253,10 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       } else {
         const g = mesh.geometry;
         const dense = (g.index ?? g.getAttribute("position")).count > 900 && !/spokes/.test(mesh.name);
-        (dense ? thin : add)(g, at, mat.color, role);
+        if (dense) yield* thin(g, at, mat.color, role);
+        else add(g, at, mat.color, role);
       }
-    });
+    }
     link.dispose();
     const skin = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
     owned.push(skin);
@@ -250,11 +269,14 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       g.setAttribute("color", new T.Float32BufferAttribute(d.c, 3));
       g.setIndex(d.i);
       owned.push(g);
-      byDistance(draw(g, skin, role), g, simpler(d, g, 0.034));
+      byDistance(draw(g, skin, role), g, yield* simpler(d, g, 0.034));
     }
-  };
+    /* All of it at once, never half a bike. */
+    draws[design].push(...done);
+  }
 
   const ready = (async () => {
+    await pace?.after;
     /* One at a time, so building the field never stalls a frame for long. */
     for (const [i, bike] of bikes.entries()) {
       if (gone) return;
@@ -262,7 +284,14 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       owned.push(built);
       await built.ready;
       if (gone) return;
-      fold(built, i);
+      const work = fold(built, i);
+      for (let from = performance.now(); !work.next().done; ) {
+        const gentle = pace?.gentle();
+        if (performance.now() - from < (gentle ? 3 : 40)) continue;
+        await new Promise((r) => (gentle ? requestAnimationFrame(r) : setTimeout(r, 0)));
+        if (gone) return;
+        from = performance.now();
+      }
       await new Promise((r) => setTimeout(r, 0));
     }
   })();

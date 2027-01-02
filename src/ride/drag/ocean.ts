@@ -138,6 +138,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
       }`,
   });
   const mesh = new T.Mesh(geo, mat);
+  mesh.userData.cost = "water";
   mesh.name = "ocean";
   mesh.frustumCulled = false;
   mesh.position.y = o.level;

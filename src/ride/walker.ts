@@ -1,6 +1,9 @@
 import type { CrashMover } from "./crashBody";
 
 /** What someone on foot needs to know about a place. Heights take the level they are on, for tunnels and decks. */
+/** Flying speed in m/s, and how far over the ground it goes. */
+const FLY = 13;
+const SKY = 140;
 export interface FootGround {
   floor(x: number, z: number, y: number): number;
   solid(x: number, z: number, y: number): boolean;
@@ -10,6 +13,8 @@ export interface FootGround {
   /** The top of whatever is solid here, when hands can reach over it. Null where there is nothing to climb. */
   roof?(x: number, z: number, y: number): number | null;
   movers(x: number, z: number): CrashMover[];
+  /** The end of the map. Only somebody flying has to ask. */
+  edge?(x: number, z: number): boolean;
 }
 export interface Walker {
   x: number;
@@ -23,6 +28,8 @@ export interface Walker {
   swimming: boolean;
   /** Holding on to a wall or a steep bank. */
   climbing: boolean;
+  /** Seconds left of a leap over a wall. */
+  vault: number;
   /** Seconds left on the ground after a knock, or while getting up. */
   down: number;
 }
@@ -38,6 +45,10 @@ export interface FootInput {
   /** Swimming up. */
   rise?: boolean;
   jump: boolean;
+  /** The console: through the air and through walls, how many times as high a jump goes, and how many times as fast. */
+  fly?: boolean;
+  high?: number;
+  quick?: number;
 }
 /** What happened in one step, for the sounds. */
 export interface FootEvent {
@@ -50,12 +61,27 @@ export interface FootEvent {
   topped: boolean;
 }
 
-export const RUN = 6.4;
-export const SPRINT = 2.1;
-const BACK = 2.6;
+/** Meters a second on foot: 6 mph at a walk and 17 mph flat out. */
+export const WALK = 2.682;
+export const SPRINT = 17 / 6;
+/** Ground that stops you, and the push against it: let go and you slide half a step, push the other way and you stop dead. */
+const FRICTION = 6.5;
+const PUSH = 9;
+const STOP = 2;
+/**
+ * In the air you can only push up to this speed the way you lean, however fast you are already going. Turn into a
+ * sideways push and it adds to what you have, which is all a bunny hop is. `HOP_TOP` is 30 mph.
+ */
+const AIR_PUSH = 1.1;
+const AIR_GRIP = 40;
+const HOP_TOP = 13.41;
 const SWIM = 2.2;
+const SWIM_HARD = 2.1;
 /** How much of a swimmer hangs below the surface. */
 const FLOAT = 1.15;
+/** The tallest wall a jump goes over in one go, and how fast it carries you across. */
+const VAULT = 2.6;
+const ACROSS = 3.4;
 const JUMP = 5.8;
 const GRAVITY = 15;
 /** How far ahead the ground is felt, and the most it may climb over that. */
@@ -68,6 +94,9 @@ const HOLD = 0.62;
 const ARM = 0.62;
 /** Seconds to push yourself up off the ground. */
 export const GET_UP = 2.6;
+/** How long getting on a bike takes, and the last part of it, spent settling on the seat. */
+export const BOARD = 1.8;
+export const SETTLE = 0.6;
 /** Getting up, as the eyes go: share of the time, height, how far they look down, and the tilt of the head. */
 const RISE: [at: number, high: number, down: number, tilt: number][] = [
   [0, 0.24, 1.3, 0.3],
@@ -88,7 +117,7 @@ export function rising(left: number): { high: number; down: number; tilt: number
   return { high: mix(1), down: mix(2), tilt: mix(3) };
 }
 
-export const newWalker = (x: number, y: number, z: number, yaw: number, down = 0): Walker => ({ x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, swimming: false, climbing: false, down });
+export const newWalker = (x: number, y: number, z: number, yaw: number, down = 0): Walker => ({ x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, swimming: false, climbing: false, vault: 0, down });
 
 export function stepWalker(me: Walker, input: FootInput, g: FootGround, dt: number): FootEvent {
   const event: FootEvent = { jumped: false, landed: 0, hit: 0, grip: false, topped: false };
@@ -97,25 +126,63 @@ export function stepWalker(me: Walker, input: FootInput, g: FootGround, dt: numb
   me.down = Math.max(sliding ? Math.min(me.down, GET_UP) : 0, me.down - dt);
   const free = me.down <= 0;
   if (free) me.yaw += input.turn * 2.7 * dt;
+  const quick = input.quick ?? 1;
+  if (input.fly) {
+    const [aim, pace] = [input.gaze ?? 0, FLY * (input.sprint ? 3 : 1) * quick];
+    const [ahead, side, k] = [Math.cos(aim) * input.run * pace, (input.side ?? 0) * pace, 1 - Math.exp(-dt * 6)];
+    me.vx += (Math.sin(me.yaw) * ahead + Math.cos(me.yaw) * side - me.vx) * k;
+    me.vz += (Math.sin(me.yaw) * side - Math.cos(me.yaw) * ahead - me.vz) * k;
+    me.vy += (Math.sin(aim) * input.run * pace + (input.rise ? pace * 0.7 : 0) - me.vy) * k;
+    const [x, z] = [me.x + me.vx * dt, me.z + me.vz * dt];
+    if (!g.edge?.(x, z)) [me.x, me.z] = [x, z];
+    const low = g.water(me.x, me.z) ? (g.top?.(me.x, me.z) ?? -Infinity) : -Infinity;
+    const floor = Math.max(g.floor(me.x, me.z, me.y + 0.6), low);
+    me.y = Math.max(floor, Math.min(floor + SKY, me.y + me.vy * dt));
+    Object.assign(me, { down: 0, vault: 0, grounded: false, swimming: false, climbing: false });
+    return event;
+  }
+  const leap = JUMP * Math.sqrt(input.high ?? 1);
   const wet = g.water(me.x, me.z);
   /* Where the feet hang when the head is out of the water. */
   const top = wet ? (g.top?.(me.x, me.z) ?? g.floor(me.x, me.z, me.y + 0.6)) - FLOAT : -Infinity;
   me.swimming = wet && me.y <= top + 0.1;
-  const hurry = input.sprint && input.run > 0 ? SPRINT : 1;
+  const hurry = input.sprint && (input.run > 0 || (!input.run && !!input.side)) ? (me.swimming ? SWIM_HARD : SPRINT) * quick : quick;
   const gaze = input.gaze ?? 0;
   /* Under water, or looking well down into it, a stroke goes along the view. */
   const deep = me.swimming && !!g.top && free && (top - me.y > 0.35 || gaze < -0.45);
-  const fast = (input.run > 0 ? RUN : BACK) * input.run * (me.swimming ? SWIM / RUN : 1) * hurry * (deep ? Math.cos(gaze) : 1);
-  const across = (input.side ?? 0) * (me.swimming ? SWIM : RUN * 0.72);
+  const fast = (me.swimming ? SWIM : WALK) * input.run * hurry * (deep ? Math.cos(gaze) : 1);
+  const across = (input.side ?? 0) * (me.swimming ? SWIM : WALK) * hurry;
   /* Going forward and sideways at once is no faster than either. */
   const even = fast && across ? Math.max(Math.abs(fast), Math.abs(across)) / Math.hypot(fast, across) : 1;
   const [sin, cos] = [Math.sin(me.yaw) * even, Math.cos(me.yaw) * even];
   const [wx, wz] = free ? [sin * fast + cos * across, sin * across - cos * fast] : [0, 0];
   /* Little to push against in the air, and a knocked-down rider slides to a stop. */
-  if (free || me.swimming || !me.grounded) {
-    const grip = 1 - Math.exp(-dt * (me.swimming ? 3.5 : !me.grounded ? (free ? 2 : 0.2) : 11));
+  const hop = !!input.jump && free && me.grounded && !me.swimming;
+  if (me.swimming || (!free && !me.grounded)) {
+    const grip = 1 - Math.exp(-dt * (me.swimming ? 3.5 : 0.2));
     me.vx += (wx - me.vx) * grip;
     me.vz += (wz - me.vz) * grip;
+  } else if (free) {
+    const want = Math.hypot(wx, wz);
+    const was = Math.hypot(me.vx, me.vz);
+    /* Jumping as the feet touch down leaves no time for the ground to slow you. */
+    const air = hop || !me.grounded;
+    if (!air && was > 0) {
+      const keep = Math.max(0, was - Math.max(was, STOP) * FRICTION * dt) / was;
+      me.vx *= keep;
+      me.vz *= keep;
+    }
+    if (want > 0) {
+      const [dx, dz] = [wx / want, wz / want];
+      const add = Math.min((air ? Math.min(want, AIR_PUSH) : want) - (me.vx * dx + me.vz * dz), (air ? AIR_GRIP : PUSH * Math.max(want, STOP)) * dt);
+      if (add > 0) {
+        me.vx += dx * add;
+        me.vz += dz * add;
+        const now = Math.hypot(me.vx, me.vz);
+        const top = Math.max(was, HOP_TOP * quick);
+        if (now > top) (me.vx *= top / now), (me.vz *= top / now);
+      }
+    }
   } else {
     /* On the ground it rubs off at an even rate, so a fast fall slides a long way. */
     const pace = Math.hypot(me.vx, me.vz);
@@ -123,8 +190,9 @@ export function stepWalker(me: Walker, input: FootInput, g: FootGround, dt: numb
     me.vx *= keep;
     me.vz *= keep;
   }
+  me.vault = me.grounded || me.swimming ? 0 : Math.max(0, me.vault - dt);
   if (input.jump && free && (me.swimming ? top - me.y < 0.35 : me.grounded)) {
-    me.vy = me.swimming ? JUMP * 0.7 : JUMP;
+    me.vy = me.swimming ? leap * 0.7 : leap;
     me.grounded = false;
     event.jumped = true;
   }
@@ -144,7 +212,7 @@ export function stepWalker(me: Walker, input: FootInput, g: FootGround, dt: numb
     if (closing <= 0) continue;
     me.vx += nx * closing;
     me.vz += nz * closing;
-    if (closing > 5 + RUN * 0.5 && free) {
+    if (closing > 8.2 && free) {
       event.hit = closing;
       me.down = 1.1 + GET_UP;
       me.vy = Math.min(4, closing * 0.25);
@@ -172,6 +240,25 @@ export function stepWalker(me: Walker, input: FootInput, g: FootGround, dt: numb
     }
     return null;
   };
+  /* Jumping at a wall: as high as it takes to get over, and on across it. */
+  if (event.jumped && !me.swimming && input.run > 0) {
+    const pace = Math.hypot(me.vx, me.vz);
+    for (let reach = 0.3; reach < 0.7 + pace * 0.28; reach += 0.2) {
+      const [x, z] = [me.x + ax * reach, me.z + az * reach];
+      const wall = g.solid(x, z, me.y);
+      const tall = (wall ? (g.roof?.(x, z, me.y) ?? Infinity) : g.floor(x, z, me.y + 0.6)) - me.y;
+      if (!wall && tall < 0.5) continue;
+      if (tall <= VAULT) {
+        me.vy = Math.max(leap, Math.sqrt(2 * GRAVITY * (tall + 0.3)));
+        me.vault = 1.6;
+      }
+      break;
+    }
+  }
+  if (me.vault > 0) {
+    const ahead = me.vx * ax + me.vz * az;
+    if (ahead < ACROSS) (me.vx += ax * (ACROSS - ahead)), (me.vz += az * (ACROSS - ahead));
+  }
   if (me.climbing) {
     const top = free && !input.jump && input.run >= 0 ? edge() : null;
     if (top === null) me.climbing = false;
@@ -215,7 +302,7 @@ export function stepWalker(me: Walker, input: FootInput, g: FootGround, dt: numb
     if (!step(0, dz)) me.vz = 0;
   }
   /* Walked square into something with a top to it: start up it. */
-  if (g.roof && free && !me.swimming && input.run > 0 && before > 0.2 && Math.hypot(me.vx, me.vz) < before * 0.45) {
+  if (g.roof && free && !me.swimming && me.vault <= 0 && input.run > 0 && before > 0.2 && Math.hypot(me.vx, me.vz) < before * 0.45) {
     const top = edge();
     if (top !== null) me.climbing = true;
   }
@@ -227,7 +314,7 @@ export function stepWalker(me: Walker, input: FootInput, g: FootGround, dt: numb
   /* Deep water: held up by it, free to go down to the bed. Leaping out of it is a jump like any other. */
   if (wetNow && g.top && me.y <= surface + 0.1 && surface > ground && !(me.vy > 2.2 && surface - me.y < 0.35)) {
     const under = surface - me.y;
-    const dive = deep ? Math.sin(gaze) * (input.run > 0 ? SWIM * hurry : BACK * 0.4) * input.run : 0;
+    const dive = deep ? Math.sin(gaze) * (input.run > 0 ? SWIM * hurry : SWIM * 0.3) * input.run : 0;
     /* Left alone you drift back up, and near the top you ride the swell. */
     const want = input.rise && free && under > 0.05 ? 2.4 : dive || (under < 0.35 ? under * 5 : Math.min(1, under * 1.5));
     me.vy += (want - me.vy) * (1 - Math.exp(-dt * 5));

@@ -78,6 +78,8 @@ export interface TrafficHandle {
   /** True when two nearby vehicles share a physical road layer (same lane, junction or road). */
   shareLayer(a: TrafficNear, b: TrafficNear): boolean;
   counts(): TrafficCounts;
+  /** Brings up to `n` cars from out of sight to the streets round (x, z). Returns how many came. */
+  bring(x: number, z: number, n: number): number;
   setDensity(scale: number): void;
   /** Every vehicle off the streets, for a race. They are back where they were when it is over. */
   hold(on: boolean): void;
@@ -1402,6 +1404,18 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   let wordAge = 0;
   /** How far the nearest person is. */
   const gapTo = (x: number, z: number, px: number, pz: number): number => others.reduce((d, o) => Math.min(d, Math.hypot(x - o.x, z - o.z)), Math.hypot(x - px, z - pz));
+  const startAt = (v: Vehicle, laneIdx: number, s: number): void => {
+    resetLane(v, laneIdx, s, v.kind === "cyclist" ? v.baseSpeed : lanes[laneIdx].speed * v.sf);
+    v.parked = false;
+    v.down = 0;
+    v.tilt = 0;
+    v.trip += 1;
+    v.wreck?.dispose();
+    v.wreck = undefined;
+    v.shove = undefined;
+    computePos(v);
+    file(v);
+  };
   const relocateVehicle = (v: Vehicle, meX: number, meZ: number): boolean => {
     /* Shared out between the people in the room, and never in sight of any of them. */
     const mine = (v.id + v.trip) % (others.length + 1);
@@ -1417,20 +1431,33 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       /* On the rider's own street nothing hides it, so it has to be further off. */
       if (d < ENTER_OPEN && Math.min(Math.abs(tmpPose.x - px), Math.abs(tmpPose.z - pz)) < 22) continue;
       if (!slotFree(v, tmpPose.x, tmpPose.y, tmpPose.z, tmpPose.yaw, v.halfLen, v.radius, v.kind === "cyclist" ? 1.2 : 1.8)) continue;
-      const sp = v.kind === "cyclist" ? v.baseSpeed : lane.speed * v.sf;
-      resetLane(v, laneIdx, s, sp);
-      v.parked = false;
-      v.down = 0;
-      v.tilt = 0;
-      v.trip += 1;
-      v.wreck?.dispose();
-      v.wreck = undefined;
-      v.shove = undefined;
-      computePos(v);
-      file(v);
+      startAt(v, laneIdx, s);
       return true;
     }
     return false;
+  };
+  /** For the console: cars from out of sight, put down on the streets close by. */
+  const bring = (x: number, z: number, n: number): number => {
+    if (held || words) return 0;
+    const spots: [number, number][] = [];
+    for (const [i, lane] of lanes.entries())
+      for (let s = 10; s < lane.length - 10; s += 9) {
+        lanePose(lane, s, 0, tmpPose);
+        const d = Math.hypot(tmpPose.x - x, tmpPose.z - z);
+        if (d > 16 && d < 95) spots.push([i, s]);
+      }
+    const far = vehicles.filter((v) => v.kind === "car" && (v.parked || Math.hypot(v.px - x, v.pz - z) > 95)).sort((a, b) => Number(a.parked) - Number(b.parked));
+    let came = 0;
+    for (let tries = 0; spots.length && came < Math.min(n, far.length) && tries < 300; tries++) {
+      const [i, s] = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+      const v = far[came];
+      if (!sClearOfBoxes(lanes[i], s, v)) continue;
+      lanePose(lanes[i], s, v.extraLane, tmpPose);
+      if (!slotFree(v, tmpPose.x, tmpPose.y, tmpPose.z, tmpPose.yaw, v.halfLen, v.radius, 1.8)) continue;
+      startAt(v, i, s);
+      came++;
+    }
+    return came;
   };
 
   const bikeUsed = new Array<number>(ctx.bikes?.designs ?? 0).fill(0);
@@ -1781,6 +1808,6 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     crowd: (list) => void (others = list),
     share,
     follow: (list, age) => void ([words, wordAge] = [list, age]),
-    ram, beam, knock, smash, step, near, shareLayer, counts, setDensity, hold, clear, debug,
+    ram, beam, knock, smash, step, bring, near, shareLayer, counts, setDensity, hold, clear, debug,
   };
 }

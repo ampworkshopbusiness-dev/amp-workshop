@@ -24,6 +24,8 @@ export function keepDetail(mode: DetailMode): void {
 }
 /** The most pictures a second the ride draws. 0 is no limit: as many as the screen shows. */
 export const FPS_LIMITS = [30, 45, 60, 90, 120, 0] as const;
+/** Pictures a second each level aims for. It gives up sharpness and shade to get there. */
+export const FPS_GOALS: Record<Detail, number> = { low: 150, medium: 120, high: 90, ultra: 60 };
 const FPS_KEY = "amp.ride.fpsLimit";
 export function readFpsLimit(): number {
   try {

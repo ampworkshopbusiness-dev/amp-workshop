@@ -13,6 +13,8 @@ export interface SceneFrame extends PlaceFrame {
   cars: { gap: number; side: number; closing: number; speed: number; big: boolean }[];
   /** Surf beside the road, 0 to 1. */
   sea?: number;
+  /** Which wave is breaking, and how close the water is, 0 to 1. */
+  breaker?: { wave: number; near: number };
   /** Lightning just struck: seconds until the thunder gets here. */
   thunder?: number | null;
   /** Metres to the nearest train, or Infinity. */
@@ -117,6 +119,44 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
   const hiss = gain(0.5, surf);
   loop(filter("bandpass", 2300, 0.4, hiss), 0.8);
 
+  /** One wave coming down: a boom through the sand, the crash itself, then the foam hissing back to sea. No two alike. */
+  const breakWave = (near: number) => {
+    const size = near * (0.7 + Math.random() * 0.5);
+    const pan = c.createStereoPanner();
+    pan.pan.value = Math.random() * 1.2 - 0.6;
+    pan.connect(fx);
+    const parts: [BiquadFilterType, number, number, number, number, number, number][] = [
+      ["lowpass", 130, 60, 1.5, 0, 0.16, 1.5],
+      ["lowpass", 500, 1700, 0.3, 0, 0.5, 1.1],
+      ["bandpass", 1500, 480, 0.55, 0.3, 0.35, 2.9],
+      ["highpass", 2600, 5200, 0.13 * near, 0.6, 0.9, 4.4],
+    ];
+    parts.forEach(([type, from, to, level, late, rise, len], i) => {
+      const at = c.currentTime + 0.02 + late;
+      const s = c.createBufferSource();
+      s.buffer = noise;
+      s.loop = true;
+      s.playbackRate.value = 0.7 + Math.random() * 0.4;
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.Q.value = 0.5;
+      f.frequency.setValueAtTime(from, at);
+      f.frequency.exponentialRampToValueAtTime(to, at + len);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level * size), at + rise);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      s.connect(f).connect(g).connect(pan);
+      s.start(at, Math.random());
+      s.stop(at + len + 0.05);
+      s.onended = () => {
+        for (const n of [s, f, g]) n.disconnect();
+        if (i === parts.length - 1) pan.disconnect();
+      };
+    });
+  };
+  let lastWave = -1;
+
   /** A crack when it is close, then a long roll that rumbles away. */
   const thunderclap = (delay: number) => {
     const at = c.currentTime + delay;
@@ -215,7 +255,11 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
   return {
     step(f) {
       ease(fx.gain, 1, 0.1);
-      ease(surf.gain, (f.sea ?? 0) * 0.3, 0.3);
+      ease(surf.gain, (f.sea ?? 0) * (0.3 + 0.35 * (f.breaker?.near ?? 0)), 0.3);
+      if (f.breaker && f.breaker.wave !== lastWave) {
+        if (lastWave >= 0 && f.breaker.near > 0.02) breakWave(f.breaker.near);
+        lastWave = f.breaker.wave;
+      }
       ease(rain.gain, f.raining ? (f.covered ? 0.035 : 0.16) : 0, 0.5);
       if (f.thunder != null) thunderclap(f.thunder);
       around.step(f);
