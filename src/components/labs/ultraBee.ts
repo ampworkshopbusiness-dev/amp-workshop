@@ -122,6 +122,8 @@ const BLACK_ANODISED = { hex: 0x22272e, metal: 0.75, rough: 0.4 };
 const CAST_ALLOY = { hex: 0x9aa2ac, metal: 0.85, rough: 0.42 };
 const BARE_STEEL = { hex: 0xcdd3da, metal: 0.95, rough: 0.28 };
 const GOLD = { hex: 0xd6a951, metal: 0.95, rough: 0.2 };
+/** The silver and gold on the color lists. */
+const [SILVER, GOLD_PAINT] = [0xcdd3da, 0xd6a02c];
 const RUBBER = { hex: 0x15171a, metal: 0, rough: 0.94 };
 
 /**
@@ -240,12 +242,31 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* Materials are created through the caller's factory so highlight, accent and colour
      systems keep tracking every part (partMats in EMoto3D, gameMats in the ride). Body cuts
      are open shells, so they draw both faces. */
+  /** The sky and ground that polished metal mirrors, painted once. */
+  let mirror: THREE.CanvasTexture | undefined;
+  const reflected = () => {
+    if (!mirror) target.trackGeometry((mirror = mirrorTexture(T)));
+    return mirror;
+  };
+  /* Small metal parts get a mirror with a pale ground: a flat sprocket or rotor sees mostly ground, and a dark one turns it black. */
+  let bright: THREE.CanvasTexture | undefined;
+  const brightMirror = () => {
+    if (!bright) target.trackGeometry((bright = mirrorTexture(T, true)));
+    return bright;
+  };
+  /* Bare silver and gold metal are polished like chrome. Dark metal, paint and the battery case are not. */
+  const polished = (f: Finish) => {
+    if (f.part === "battery") return false;
+    if (f.hex === SILVER || f.hex === GOLD_PAINT) return f.metal >= 0.79 || (f.part === "wheels" && f.rough <= 0.35);
+    return f.metal >= 0.84 && !f.extra?.envMap;
+  };
   const finish = (f: Finish, twoSided = false) =>
     mats.solid(f.part, f.hex, {
       metalness: f.metal,
       roughness: f.rough,
       ...(twoSided ? { side: T.DoubleSide } : null),
       ...f.extra,
+      ...(polished(f) ? { metalness: 1, roughness: Math.min(f.rough, 0.1), envMap: brightMirror(), envMapIntensity: 1 } : null),
     });
   const mSteel = finish({ part: "frame", ...BARE_STEEL });
   const mHardware = finish({ part: "frame", ...BLACK_ANODISED });
@@ -269,11 +290,9 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
      has no studio around the bike for them to mirror. */
   const frameFinish = frameFinishes.find((f) => f.id === looks.frameFinishId) ?? frameFinishes[0];
   const wheelFinish = wheelFinishes.find((f) => f.id === looks.wheelFinishId) ?? wheelFinishes[0];
-  let mirror: THREE.Texture | null = null;
   const mShaft = finish({ part: "wheels", hex: 0x8d939b, metal: 0.9, rough: 0.35 });
   const coat = (part: BikePart, f: FinishOption, hex: number, twoSided: boolean) => {
-    if (f.shine && !mirror) target.trackGeometry((mirror = mirrorTexture(T)));
-    return finish({ part, hex: f.color ?? hex, metal: f.metal, rough: f.rough, extra: f.shine ? { envMap: mirror, envMapIntensity: f.shine } : undefined }, twoSided);
+    return finish({ part, hex: f.color ?? hex, metal: f.metal, rough: f.rough, extra: f.shine ? { envMap: reflected(), envMapIntensity: f.shine } : undefined }, twoSided);
   };
   const colorOf = (list: { id: string; color: number }[], id: string) => (list.find((c) => c.id === id) ?? list[0]).color;
   /** The color picked for one part, or null when it is left as it comes. */
@@ -295,8 +314,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     if (weave) return weave;
     const map = carbonTexture(T);
     target.trackGeometry(map);
-    if (!mirror) target.trackGeometry((mirror = mirrorTexture(T)));
-    weave = finish({ part: "frame", hex: 0xffffff, metal: 0.35, rough: 0.24, extra: { map, envMap: mirror, envMapIntensity: 0.55 } }, true);
+    weave = finish({ part: "frame", hex: 0xffffff, metal: 0.35, rough: 0.24, extra: { map, envMap: reflected(), envMapIntensity: 0.55 } }, true);
     weave.userData.fixedColor = true;
     return weave;
   };
@@ -539,8 +557,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const carbonFrame = choices.skinId === "carbon" || (frameFinish.id === "carbon" && !choices.skinId);
   const skinMap = carbonFrame ? carbonTexture(T) : skinTexture(T, choices.skinId ?? "");
   if (skinMap) target.trackGeometry(skinMap);
-  if (carbonFrame && !mirror) target.trackGeometry((mirror = mirrorTexture(T)));
-  const mPaint = carbonFrame ? finish({ part: "frame", hex: 0xffffff, metal: 0.35, rough: 0.24, extra: { map: skinMap, envMap: mirror, envMapIntensity: 0.55 } }, true) : skinMap ? finish({ part: "frame", hex: 0xffffff, metal: 0.18, rough: 0.34, extra: { map: skinMap } }, true) : coat("frame", frameFinish, P.frame, true);
+  const mPaint = carbonFrame ? finish({ part: "frame", hex: 0xffffff, metal: 0.35, rough: 0.24, extra: { map: skinMap, envMap: reflected(), envMapIntensity: 0.55 } }, true) : skinMap ? finish({ part: "frame", hex: 0xffffff, metal: 0.18, rough: 0.34, extra: { map: skinMap } }, true) : coat("frame", frameFinish, P.frame, true);
   const painted = (key: string) => {
     if (!skinMap) return geos[key];
     const geo = skinUv(T, geos[key]);
@@ -659,7 +676,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* 9. Chain drive. The chain and the small sprocket follow the rear wheel at the right
      ratio, so the drivetrain visibly works when the wheel turns. */
   const bb = { x: -0.10, y: 0.40 + spot.up };
-  const mChain = own("chainColorId") === null ? mShaft : finish({ part: "wheels", hex: own("chainColorId")!, metal: 0.75, rough: 0.32 });
+  const mChain = own("chainColorId") === null ? mShaft : finish({ part: "wheels", hex: own("chainColorId")!, metal: 0.8, rough: 0.32 });
   const mDrive = own("sprocketColorId") === null ? mAlloy : finish({ part: "wheels", hex: own("sprocketColorId")!, metal: 0.8, rough: 0.32 });
   /* The rear sprocket is drawn at the size picked, against the 44-tooth original. */
   const teeth = sprocketChoices.find((q) => q.id === choices.sprocketId)?.teeth ?? stockSprocket.rear;
@@ -1083,7 +1100,9 @@ function cutOpening(T: Three, geo: THREE.BufferGeometry, outline: [number, numbe
 const chainHang = (mm: number) => 0.017 * (mm / TUNE_STOCK.slackMm);
 
 /** A painted sky, far hills and ground for chrome to mirror. The hard dark line at the horizon is what makes metal read as chrome and not as white paint. */
-function mirrorTexture(T: Three): THREE.CanvasTexture {
+const DARK_GROUND = [[0, "#16365f"], [0.2, "#3f74ab"], [0.38, "#a9cbe6"], [0.475, "#ffffff"], [0.5, "#f4f1ea"], [0.505, "#15181c"], [0.56, "#2a2724"], [0.7, "#6d6358"], [0.84, "#3a3632"], [1, "#101214"]] as const;
+const PALE_GROUND = [[0, "#4d7caf"], [0.25, "#9fc3e2"], [0.42, "#eef6fc"], [0.495, "#ffffff"], [0.5, "#3c434b"], [0.515, "#6a7078"], [0.56, "#c9ccd0"], [0.68, "#f4f4f3"], [0.82, "#b9bcc0"], [1, "#7d838a"]] as const;
+function mirrorTexture(T: Three, pale = false): THREE.CanvasTexture {
   const [W, H] = [1024, 512];
   const c = document.createElement("canvas");
   c.width = W;
@@ -1091,7 +1110,7 @@ function mirrorTexture(T: Three): THREE.CanvasTexture {
   const g = c.getContext("2d");
   if (g) {
     const sky = g.createLinearGradient(0, 0, 0, H);
-    for (const [at, color] of [[0, "#16365f"], [0.2, "#3f74ab"], [0.38, "#a9cbe6"], [0.475, "#ffffff"], [0.5, "#f4f1ea"], [0.505, "#15181c"], [0.56, "#2a2724"], [0.7, "#6d6358"], [0.84, "#3a3632"], [1, "#101214"]] as const) sky.addColorStop(at, color);
+    for (const [at, color] of pale ? PALE_GROUND : DARK_GROUND) sky.addColorStop(at, color);
     g.fillStyle = sky;
     g.fillRect(0, 0, W, H);
     /* Hills standing up over the horizon, the same height at both ends so the seam does not show. */

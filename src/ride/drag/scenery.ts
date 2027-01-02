@@ -5,6 +5,7 @@ import { cliffHeight, cliffTrail, landHeight } from "./land";
 import { HALF_WIDTH, SAND, STRIP_LENGTH, bend, lifted, rise } from "./layout";
 import { onOverlook } from "./overlooks";
 import { SEA_ROCK } from "./rockFoam";
+import { fileByRoad } from "./near";
 import { createShips } from "./ships";
 
 type Three = typeof import("three");
@@ -44,7 +45,8 @@ export function createScenery(
       m.setMatrixAt(i, obj.matrix);
       if (tint) m.setColorAt(i, tint(i));
     }
-    m.frustumCulled = false;
+    m.geometry.userData.stretched = true;
+    m.material.userData.noGrain = true;
     m.userData.noShade = true;
     to.add(m);
     return m;
@@ -80,9 +82,12 @@ export function createScenery(
   wing.computeVertexNormals();
   const GULLS = o.small ? 6 : 12;
   const gulls = scatter(wing, new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide, emissive: 0x55595c }), GULLS, () => {});
+  /* They fly with the rider. */
+  gulls.frustumCulled = false;
 
   /* A cabin on the hill now and then, lights on after dark. */
   const cabins = Array.from({ length: 9 }, (_, i) => ({ x: -E - 34 - rand() * 26, z: -160 - i * (STRIP_LENGTH / 9) - rand() * 120, w: 7 + rand() * 7, turn: 1.57 + (rand() - 0.5) * 0.5 }));
+  for (const c of cabins) for (const t of [330, 1010]) if (Math.abs(((-c.z % 1200) + 1200) % 1200 - t) < 45) c.z -= 95;
   const wall = new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const seat = (c: (typeof cabins)[number]) => (obj.position.set(c.x, landHeight(-c.x - E, c.z) - 0.6, c.z), obj.rotation.set(0, c.turn, 0));
   scatter(wall, new T.MeshLambertMaterial({ color: 0xffffff }), cabins.length, (i) => (seat(cabins[i]), obj.scale.set(cabins[i].w, 4.2, 7)), (i) => new T.Color([0xb9a58c, 0x7d6a58, 0xd9d2c4, 0x5e6e74][i % 4]));
@@ -267,6 +272,7 @@ export function createScenery(
   scatter(sail, new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide }), boats.length, moor, (i) => new T.Color([0xf6f3ea, 0xe2574c, 0x5fd4ff][i % 3]).multiplyScalar(0.8));
   const boatLamp = own(new T.MeshBasicMaterial({ color: 0xffdf9e }));
   const masts = scatter(new T.SphereGeometry(0.4, 6, 4).translate(0, 11.4, 0), boatLamp, boats.length, moor);
+  masts.frustumCulled = false;
   /* Three circles along each hull make every moored boat solid. */
   for (const b of boats) {
     const dx = Math.sin(b.turn);
@@ -332,6 +338,7 @@ export function createScenery(
     sky.add(m);
   }
   let night = true;
+  const near = fileByRoad(solids);
   return {
     set(day: boolean, rain: boolean) {
       night = !day;
@@ -374,7 +381,7 @@ export function createScenery(
     },
     /* Solid things at sea near (x, z): moored boats, the lighthouse islands and the moving ships. */
     near(x: number, z: number, r: number, out: Obstacle[] = []): Obstacle[] {
-      for (const s of solids) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+      near(x, z, r, (s) => out.push(s));
       for (const s of ships) {
         const rad = s.beam * 0.5 + 1.2;
         const half = s.len * 0.5 + 11;

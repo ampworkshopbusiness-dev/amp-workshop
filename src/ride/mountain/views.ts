@@ -2,17 +2,17 @@ import type * as THREE from "three";
 import { copy } from "../../data/copy";
 import { further } from "../detail";
 import { dressHill } from "../ranges";
-import { HALF_WIDTH, LOT, SHOULDER, type Lot, type Mountain } from "./layout";
+import { LAKE_VIEW, HALF_WIDTH, LOT, SHOULDER, type Lot, type Mountain } from "./layout";
 
 type Three = typeof import("three");
 type RGB = [number, number, number];
-interface Quads {
+export interface Quads {
   idx: number[];
   vert(p: RGB, u?: number, v?: number, c?: RGB): number;
   quad(a: RGB, b: RGB, c: RGB, d: RGB, uv?: [number, number, number, number], tint?: RGB): void;
   build(T: Three): THREE.BufferGeometry;
 }
-interface Kit {
+export interface Kit {
   root: THREE.Object3D;
   own: <X extends { dispose(): void }>(x: X) => X;
   sheet(): Quads;
@@ -142,7 +142,7 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       const p = at(u, edge(u) + 0.9 + b * b * 34);
       const pick = hash(i * 23 + n);
       /* Up to a meter and a half over the wall, never into the view. A bush stands 2.7 times its size. */
-      const size = Math.min(0.36 + c * 0.5, Math.max(0.2, (lot.y + (pick < 0.42 ? 1.45 : 1) - p[1]) / 2.7));
+      const size = Math.min(0.36 + c * 0.5, Math.max(0.2, (lot.y + (lot.s === LAKE_VIEW.s ? 0 : pick < 0.42 ? 1.45 : 1) - p[1]) / 2.7));
       o.position.set(p[0], p[1] - size * 1.6, p[2]);
       o.rotation.set(0, c * 6.3, 0);
       o.scale.set(size, (size * 0.85) / 1.5, size);
@@ -179,9 +179,13 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
     /* The valley: under the ordinary hills while those are drawn, then ridge behind ridge past them. */
     const [ox, oz] = [Math.sin(facing), -Math.cos(facing)];
     const fan = (r: number, a: number) => ({ x: lot.x + (ox * Math.cos(a) - oz * Math.sin(a)) * r, z: lot.z + (ox * Math.sin(a) + oz * Math.cos(a)) * r });
+    const overLake = Math.hypot(lot.x - map.big.x, lot.z - map.big.z) < 320;
+    const ground = (x: number, z: number) => (overLake ? map.wild.land(x, z) : map.hill(x, z));
     const height = (r: number, a: number, x: number, z: number) => {
-      let y = map.hill(x, z);
+      let y = ground(x, z);
       RIDGES.forEach(([where, broad, top], i) => {
+        /* The far shore of the big lake is where the first ridge would stand. */
+        if (!i && overLake) return;
         const wave = Math.sin(a * 2.3 + i * 2.1 + n) * 0.55 + Math.sin(a * 5.1 + i * 4 + n * 2) * 0.3 + Math.sin(a * 11 + i) * 0.1;
         const t = Math.min(1, Math.abs(r - where - wave * 16) / broad);
         const foot = lot.y - 95;
@@ -196,7 +200,7 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       for (let i = 0; i <= wide; i++) {
         const a = (i / wide - 0.5) * 2.9;
         const p = fan(r, a);
-        const [real, made] = [map.hill(p.x, p.z), height(r, a, p.x, p.z)];
+        const [real, made] = [ground(p.x, p.z), height(r, a, p.x, p.z)];
         const y = made > real + 1 ? made : real - 14 * (1 - smooth(k.loaded - 70, k.loaded, r));
         const g = 0.75 + 0.5 * hash(i * 57 + j);
         land.vert([p.x, y, p.z], 0, 0, [0.075 * g, 0.11 * g, 0.045 * g]);

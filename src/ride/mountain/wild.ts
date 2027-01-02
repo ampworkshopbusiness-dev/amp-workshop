@@ -11,6 +11,8 @@ export interface Blob {
 export interface Lake extends Blob {
   /** Water level. */
   y: number;
+  /** How far its shore reaches, when it is not an ordinary one. */
+  shore?: number;
 }
 /** A creek is shallow the whole way: it slows a bike and splashes, and never stops one. */
 export interface Creek {
@@ -22,6 +24,8 @@ interface Site {
   /** Metres to the nearest piece of road, or 99 when it is further. */
   roadGap(x: number, z: number): number;
   hill(x: number, z: number): number;
+  /** The big one, put where a viewpoint looks out. */
+  big: Lake;
 }
 
 /** Half the width of the water in a creek, and how far its banks reach. */
@@ -30,6 +34,9 @@ const CREEK_BANK = 8;
 /** From the water's edge to where the shore has melted into the hill. */
 const SHORE = 13;
 export const LAKE_DEEP = 1.5;
+/** A beach this wide and nearly level, before the shore starts to climb. Only a big lake has one. */
+const BEACH = 7;
+const shoreWide = (l: Lake) => l.shore ?? SHORE;
 const ease = (v: number) => {
   const t = Math.min(1, Math.max(0, v));
   return t * t * (3 - 2 * t);
@@ -107,6 +114,14 @@ export function growWild(m: Site) {
     else if (creekGap(p.x, p.z, creeks.filter((c) => Math.hypot(c.points[0].x - p.x, c.points[0].z - p.z) < 260)) > r + CREEK_BANK) mounds.push({ x: p.x, z: p.z, r, h: 0.9 + rand() * r * 0.13 });
   }
 
+  /* The big lake goes in last, in place of anything small that was there, so nothing elsewhere moves. */
+  const { big } = m;
+  const keep = <B,>(list: B[], ok: (o: B) => boolean) => list.splice(0, list.length, ...list.filter(ok));
+  const away = (o: Blob, r = o.r) => Math.hypot(o.x - big.x, o.z - big.z) > big.r * 1.17 + shoreWide(big) + r * 1.2 + SHORE;
+  for (const list of [lakes, sands, mounds] as Blob[][]) keep(list, (o) => away(o));
+  keep(creeks, (c) => c.points.every((p) => away({ ...p, r: CREEK_BANK })));
+  lakes.push(big);
+
   /* Everything by square, so one point looks at a handful. */
   const BOX = 48;
   type Local = { lakes: Lake[]; creeks: Creek[]; sands: Blob[]; mounds: typeof mounds };
@@ -121,7 +136,7 @@ export function growWild(m: Site) {
         if (!list.includes(item)) list.push(item);
       }
   };
-  for (const l of lakes) put("lakes", l, l.x, l.z, l.r * 1.2 + SHORE);
+  for (const l of lakes) put("lakes", l, l.x, l.z, l.r * 1.2 + shoreWide(l));
   for (const l of sands) put("sands", l, l.x, l.z, l.r * 1.25);
   for (const l of mounds) put("mounds", l, l.x, l.z, l.r);
   for (const c of creeks) for (const p of c.points) put("creeks", c, p.x, p.z, CREEK_BANK + 5);
@@ -145,9 +160,11 @@ export function growWild(m: Site) {
       for (const o of here.lakes) {
         const d = Math.hypot(x - o.x, z - o.z);
         const edge = shoreOf(o, Math.atan2(z - o.z, x - o.x));
-        if (d > edge + SHORE) continue;
+        const wide = shoreWide(o);
+        if (d > edge + wide) continue;
         if (d > edge) {
-          const k = ease((d - edge) / SHORE);
+          const flat = o.shore ? BEACH : 0;
+          const k = ease((d - edge - flat) / (wide - flat));
           y = (o.y + 0.25) * (1 - k) + y * k;
         } else y = o.y + 0.25 - (LAKE_DEEP + 0.25) * ease((edge - d) / 6);
       }

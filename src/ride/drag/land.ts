@@ -1,4 +1,6 @@
 import type * as THREE from "three";
+import { RIVER_HALF, RIVERS } from "./river";
+import { detailNow } from "../detail";
 import { boulderGeometry } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { bush, createTreeKit, type TreeKind } from "../trees";
@@ -94,6 +96,13 @@ export const cliffHeight = (seaward: number, z: number): number => {
  * and red where the bank is cut, with brush, cypress and firs. One stretch is built once and laid
  * end to end around the rider, so a four mile road costs no more than the part in sight.
  */
+/** Ground kept clear on the hill side for buildings and fields: middle and half length along each tile, and how far out from the road's edge. */
+const CLEAR: [t: number, half: number, out: number][] = [[330, 31, 46], [1010, 31, 46], [170, 11, 14], [520, 11, 14], [690, 11, 14], [26, 62, 14], [820, 94, 14]];
+const cleared = (out: number, z: number, pad = 0): boolean => {
+  const t = ((-z % TILE) + TILE) % TILE;
+  return CLEAR.some(([m, half, to]) => out < to + pad && Math.abs(((t - m + TILE * 1.5) % TILE) - TILE / 2) < half + pad);
+};
+
 export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; small: boolean; rand: () => number }) {
   const { edge, small, rand } = o;
   const owned: { dispose(): void }[] = [];
@@ -108,6 +117,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   mat.userData.wet = 0.15;
   const kit = own(createTreeKit(T));
   const [scrub, straw, red, moss, iceplant, stone] = [0x45592f, 0x8c8449, 0x8a5b3f, 0x5f7335, 0x7d7a3a, 0xa8977d].map((c) => new T.Color(c));
+  const soil = new T.Color(0x7a5a38);
   const trailDirt = new T.Color(0xd9c194);
   const c = new T.Color();
   const build = (n: number) => {
@@ -120,7 +130,8 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         pos.push(-edge - out + bend(z), lifted(landHeight(out, z), z), z + n * long);
         const patch = wrap(out, z, 40, 21) * 0.6 + wrap(out, z, 15, 25) * 0.4;
         c.copy(scrub).lerp(moss, smooth(0.4, 0.75, patch)).lerp(straw, smooth(0.62, 0.8, wrap(out, z, 60, 33)) * 0.85);
-        if (out < 12 && out > 2.5) c.lerp(red, 0.75 * smooth(0.3, 0.6, wrap(out, z, 30, 41)));
+        if (out > 12 && cleared(out, z)) c.lerp(soil, 0.85);
+        else if (out < 12 && out > 2.5) c.lerp(red, 0.75 * smooth(0.3, 0.6, wrap(out, z, 30, 41)));
         if (out <= 2.6) c.lerp(red, 0.5).multiplyScalar(1.15);
         col.push(c.r, c.g, c.b);
         if (k && i) {
@@ -184,6 +195,8 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     const z = -rand() * long;
     return { out, z };
   };
+  /* Smaller than this share of its distance and a plant is left out. */
+  const least = { low: 0.006, medium: 0.0045, high: 0.003, ultra: 0.0016 }[detailNow()];
   const plant = (parts: [THREE.BufferGeometry, THREE.Material][], count: number, where: () => { out: number; z: number }, size: (out: number) => [number, number], tint: number[], sink = 0.15, shade = false) =>
     pieces.forEach((g, n) => {
       const at: THREE.Matrix4[] = [];
@@ -192,6 +205,9 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         /* Nothing grows on the dirt trail: try a few other spots, or leave this one bare. */
         for (let tries = 0; p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.6 && tries < 6; tries++) p = where();
         if (p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.6) continue;
+        /* Nor in a field or through a house. */
+        for (let tries = 0; p.out > 0 && cleared(p.out, p.z - n * long) && tries < 8; tries++) p = where();
+        if (p.out > 0 && cleared(p.out, p.z - n * long)) continue;
         /* Nor on an overlook, or close enough to one to hang over it. */
         if (p.out < 0 && onOverlook(-p.out - edge, p.z - n * long, 1.6)) continue;
         const [s, tall] = size(p.out);
@@ -210,6 +226,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         });
         mesh.computeBoundingSphere();
         if (!shade) mesh.userData.noShade = true;
+        mesh.userData.reach = (geo.boundingSphere?.radius ?? 1) * Math.max(...at.map((q) => q.getMaxScaleOnAxis())) / least;
         g.add(mesh);
       }
     });
@@ -283,8 +300,13 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     }
   }
   const trees: Tree[] = [];
+  const free = (out: number): number => {
+    let z = rand() * TILE;
+    for (let n = 0; n < 9 && cleared(out, z, 2.5); n++) z = rand() * TILE;
+    return z;
+  };
   const addTree = (out: number, kind: TreeKind, near: boolean, s: number, sy: number, sink: number) =>
-    trees.push({ out, x: -edge - out, z0: rand() * TILE, yaw: rand() * 6.283, s, sy, sink, near, kind, tier: -1, slot: -1, lastZ: NaN });
+    trees.push({ out, x: -edge - out, z0: free(out), yaw: rand() * 6.283, s, sy, sink, near, kind, tier: -1, slot: -1, lastZ: NaN });
   /* Near the road: the kit's own species, as before. */
   for (const [kind, count, from, to, s0] of [
     ["cypress", 88, 7, 42, 1.15],
@@ -351,7 +373,9 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   /** Pick each tree's nearest repeating copy and its level of detail for where the camera is now. */
   const stepTrees = (camX: number, camZ: number) => {
     for (const t of trees) {
-      const z = t.z0 - Math.round((t.z0 - camZ) / TILE) * TILE;
+      let z = t.z0 - Math.round((t.z0 - camZ) / TILE) * TILE;
+      /* None stands in a river: those move over to its bank. */
+      if (t.out < 125) for (const r of RIVERS) if (Math.abs(z - r.z) < RIVER_HALF + 5) z += Math.sign(z - r.z || 1) * (RIVER_HALF + 7);
       const dx = t.x - camX;
       const dz = z - camZ;
       const d2 = dx * dx + dz * dz;
@@ -388,16 +412,29 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     root.add(g);
     return { g, n: i % PIECES };
   });
+  const grown = laid.map((l) => ({ g: l.g, plants: l.g.children.filter((o) => o.userData.reach) }));
+  /** Plants too small to see from here, or past the fog, are left out. Layers, so the loading screen still draws them once. */
+  const thin = (z: number, sight: number) => {
+    for (const { g, plants } of grown) {
+      if (!g.visible) continue;
+      const gap = Math.max(0, z - g.position.z, g.position.z - long - z);
+      for (const o of plants) {
+        if (gap < Math.min(o.userData.reach as number, sight)) o.layers.enable(0);
+        else o.layers.disable(0);
+      }
+    }
+  };
   let from = NaN;
+  let thinned = NaN;
   return {
     kit,
     brush,
     heightAt,
     /** Keep one piece behind the rider and at least 1.8 km ahead covered, and the trees at the right detail. */
-    step(z: number, camX = 0) {
+    step(z: number, camX = 0, sight = Infinity) {
       stepTrees(camX, z);
       const at = Math.floor(-z / long);
-      if (at === from) return;
+      if (at === from) return Math.abs(z - thinned) < 12 ? undefined : thin((thinned = z), sight);
       from = at;
       for (const l of laid) l.g.visible = false;
       for (let slot = at - 1; slot < at + 7; slot++) {
@@ -406,6 +443,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         l.g.visible = true;
         l.g.position.z = -slot * long;
       }
+      thin((thinned = z), sight);
     },
     dispose() {
       for (const l of laid) root.remove(l.g);

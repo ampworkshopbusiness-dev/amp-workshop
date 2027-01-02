@@ -98,6 +98,12 @@ export function createCrashBody(T: Three, world: CrashGround) {
   const rn = new T.Vector3();
   const slip = new T.Vector3();
 
+  /* Lying still: where it was half a second ago, and how long it has hardly moved from there. */
+  const stillAt = new T.Vector3();
+  const stillTurn = new T.Quaternion();
+  let still = 0;
+  let asleep = false;
+
   /** The metal part dragging hardest over the ground this step, and the hardest knock from below. */
   let since = 1;
   const rub = { on: false, x: 0, y: 0, z: 0, speed: 0, bang: 0 };
@@ -227,6 +233,7 @@ export function createCrashBody(T: Three, world: CrashGround) {
      * bike's own space.
      */
     start(root: THREE.Object3D, back: { x: number; z: number }, at?: CrashWheel[]) {
+      [still, asleep] = [0, false];
       if (at) setWheels(at.map((w) => ({ ...w, at: w.at.clone().sub(centre) })));
       quat.copy(root.quaternion);
       pos.copy(centre).applyQuaternion(quat).add(root.position);
@@ -243,6 +250,9 @@ export function createCrashBody(T: Three, world: CrashGround) {
     },
     step(dt: number) {
       const cars = world.movers?.(pos.x, pos.z) ?? [];
+      /* Once it lies still there is nothing left to work out, until a car comes near. */
+      if (asleep && !cars.length && vel.lengthSq() + ang.lengthSq() < 1e-6) return;
+      asleep = false;
       const fastest = Math.max(vel.length(), ang.length() * 1.1, ...cars.map((m) => Math.hypot(m.vx, m.vz)));
       let worst: { m: CrashMover; closing: number; x: number; y: number; z: number; nx: number; nz: number } | null = null;
       const slices = Math.min(24, Math.max(2, Math.ceil((fastest * dt) / 0.07)));
@@ -322,6 +332,17 @@ export function createCrashBody(T: Three, world: CrashGround) {
         rub.speed = before;
         rub.x += vel.x * dt;
         rub.z += vel.z * dt;
+      }
+      if (cars.length || stillAt.distanceToSquared(pos) > 4e-4 || Math.abs(stillTurn.dot(quat)) < 0.99995) {
+        still = 0;
+        stillAt.copy(pos);
+        stillTurn.copy(quat);
+      } else if ((still += dt) > 0.6) {
+        asleep = true;
+        vel.set(0, 0, 0);
+        ang.set(0, 0, 0);
+        rub.on = false;
+        rub.speed = rub.bang = 0;
       }
     },
     /** How far the worst part is under the floor or inside a wall, for the checks. */
