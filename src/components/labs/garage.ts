@@ -158,6 +158,9 @@ const LAMP = /^ub_(headlight\w*|baja_\w+|bar_(body|bezel|optic|led|lens))$/;
 
 /** The four bolts that hold the front plate, facing forward. */
 const PLATE_BOLTS = on([1, 0, 0], [0.404, 0.945, 0.098], [0.404, 0.945, -0.098], [0.424, 0.89, -0.098], [0.424, 0.89, 0.098]);
+/** The vented plate has its own, two at the sides and two low down. */
+const VENTED_BOLTS = on([1, 0, 0], [0.381, 0.987, 0.106], [0.381, 0.987, -0.106], [0.439, 0.904, -0.07], [0.439, 0.904, 0.07]);
+const plateBolts = (bike: THREE.Object3D) => (bike.getObjectByName("ub_plate_mesh") ? VENTED_BOLTS : PLATE_BOLTS);
 const CHAIN = /^ub_chain$/;
 const MID_MOTOR = /^ub_(motor$|motor_(cover|bolts|fin|terminal|gearcase|shaft|nut|casebolt)|sprocket_drive$|hub_motor$|hub_motor_cap$|cable_phase)/;
 const COVER = /^ub_fair_medium$/;
@@ -188,7 +191,7 @@ const wheelOff = (front: boolean, a: number, b: number): { moves: Move[]; cues: 
   };
 };
 
-function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean, resized = false): Recipe | null {
+function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean, resized = false, front = PLATE_BOLTS): Recipe | null {
   switch (kind) {
     case "motor": {
       if (!hub)
@@ -256,7 +259,7 @@ function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean, resized = fals
       };
     }
     case "light":
-      return undo({ tool: "hex", bolts: stockLamp ? PLATE_BOLTS : pair(0.4, 1.058, 0.067) }, 0.36, {
+      return undo({ tool: "hex", bolts: stockLamp ? front : pair(0.4, 1.058, 0.067) }, 0.36, {
         body: LAMP,
         moves: [
           ...(stockLamp ? [{ of: /^ub_plate/, path: [[0.16, 0, 0], [0.2, 0.26, 0]], when: [0, 0.5] } as Move] : []),
@@ -268,7 +271,7 @@ function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean, resized = fals
     case "bars":
       return { body: /^ub_(bar$|grip|display$|throttle|lever)/, moves: [], cues: [], secs: 0, open: 0 };
     case "plate":
-      return undo({ tool: "hex", bolts: PLATE_BOLTS }, 0.34, { body: /^ub_plate/, moves: [{ of: /^ub_plate/, path: [[0.1, 0, 0], [0.36, 0.08, 0]], when: [0, 1] }], secs: 0.9 });
+      return undo({ tool: "hex", bolts: front }, 0.34, { body: /^ub_plate/, moves: [{ of: /^ub_plate/, path: [[0.1, 0, 0], [0.36, 0.08, 0]], when: [0, 1] }], secs: 0.9 });
     case "seat":
       /* Two side bolts, then it slides back off its hook and lifts. */
       return undo({ tool: "hex", bolts: on(OUT_R, [-0.33, 0.838, 0.1085], [-0.25, 0.818, 0.1055]) }, 0.45, {
@@ -742,8 +745,8 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
     start(a, b, what, wasHub, isHub, stockLamp, resized) {
       prev = a;
       next = b;
-      planOut = recipe(what, wasHub, stockLamp, resized);
-      plan = recipe(what, isHub, stockLamp, resized);
+      planOut = recipe(what, wasHub, stockLamp, resized, plateBolts(a));
+      plan = recipe(what, isHub, stockLamp, resized, plateBolts(b));
       scanOnly = didTrade = false;
       sparked = false;
       last = null;
