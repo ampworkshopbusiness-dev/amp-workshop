@@ -5,6 +5,7 @@ import { boulderGeometry } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { bush, createTreeKit, type TreeKind } from "../trees";
 import { bend, lifted } from "./layout";
+import { createTrails } from "../trails";
 import { onOverlook, SHELF, shelfAt } from "./overlooks";
 
 type Three = typeof import("three");
@@ -29,6 +30,10 @@ const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/** Where the rock wall starts, in metres from the edge of the road. */
+export const WALL = 408;
+/** The wall stands in ribs and gullies, not in one smooth face. */
+const wallAt = (z: number) => WALL + 24 * (wrap(0, z, 150, 17) - 0.5) + 15 * Math.abs(wrap(0, z, 48, 29) * 2 - 1);
 /** Height of the hill `out` metres from the edge of the road: a cut bank, then long spurs with gullies between them. */
 export const landHeight = (out: number, z: number): number => {
   if (out < 2.5) return -0.05;
@@ -36,7 +41,9 @@ export const landHeight = (out: number, z: number): number => {
   const fold = 1 - Math.abs(wrap(out * 0.6, z, 75, 11) * 2 - 1);
   const bank = 5.5 * smooth(3, 13, out) * (0.45 + 0.9 * wrap(0, z, 100, 7));
   const slope = Math.max(0, out - 11) ** 1.04 * (0.3 + 0.34 * spur + 0.12 * fold);
-  return bank + slope + (wrap(out, z, 24, 5) - 0.5) * Math.min(5, out * 0.12) + (wrap(out, z, 8, 9) - 0.5) * Math.min(1.2, out * 0.05);
+  /* Far enough inland the hill stands up into a wall of rock, and that is where this coast ends. */
+  const wall = out < 380 ? 0 : smooth(wallAt(z) - 14, wallAt(z) + 26, out) * (110 + 130 * wrap(0, z, 100, 19));
+  return wall + bank + slope + (wrap(out, z, 24, 5) - 0.5) * Math.min(5, out * 0.12) + (wrap(out, z, 8, 9) - 0.5) * Math.min(1.2, out * 0.05);
 };
 
 /* A narrow, half forgotten dirt trail cut into the cliff, leading gently down from the shoulder and flaring out onto the beach. It repeats with the tile. */
@@ -103,23 +110,58 @@ const cleared = (out: number, z: number, pad = 0): boolean => {
   return CLEAR.some(([m, half, to]) => out < to + pad && Math.abs(((t - m + TILE * 1.5) % TILE) - TILE / 2) < half + pad);
 };
 
+/**
+ * Two footpaths on every tile, each climbing away from the road at a walker's pace, turning once, and ending at a bench over the sea.
+ * `out` is metres from the edge of the road and `t` metres along the tile.
+ */
+const climb = (from: number, turn: number, back: number, grade: number) => {
+  const points: { out: number; t: number }[] = [{ out: 2, t: from }];
+  let out = 5;
+  let t = from;
+  let goal = landHeight(5, -from);
+  for (const to of [turn, back])
+    for (const way = Math.sign(to - t); (to - t) * way > 0; ) {
+      t += way * 9;
+      goal += grade * 9;
+      let best = out;
+      for (let d = -3; d <= 8; d += 0.5) if (out + d > 4 && Math.abs(landHeight(out + d, -t) - goal) < Math.abs(landHeight(best, -t) - goal)) best = out + d;
+      /* Round the turn it has to get clear of the way up. */
+      out = best;
+      points.push({ out, t });
+    }
+  return points;
+};
+export const COAST_TRAILS = [climb(395, 655, 430, 0.17), climb(1050, 1185, 900, 0.17)];
+const walked = createTrails(COAST_TRAILS.map((line, name) => ({ name, points: line.map((p) => [p.out, p.t] as const) })));
+/** On the hill side: how far the nearest footpath is, up to about 12 m. */
+export const pathGap = (out: number, z: number): number => walked.gap(out, ((-z % TILE) + TILE) % TILE);
+const tops = COAST_TRAILS.map((l) => l[l.length - 1]);
+/** How tall something may stand at a spot before it blocks the view from a bench. */
+const viewOver = (out: number, z: number): number => {
+  const t = ((-z % TILE) + TILE) % TILE;
+  const top = tops.find((p) => out < p.out + 3 && Math.abs(t - p.t) < 9 + (p.out - out) * 0.7);
+  return top ? landHeight(top.out, -top.t) + 0.5 - landHeight(out, z) : Infinity;
+};
+
 export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; small: boolean; rand: () => number }) {
   const { edge, small, rand } = o;
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
-  const cols = [0, 1.4, 2.6, 4, 6, 8.5, 11.5, 15, 19, 24, 30, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262, 300, 345, 395, 455, 520, 600];
+  const cols = [0, 1.4, 2.6, 4, 6, 8.5, 11.5, 15, 19, 24, 30, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262, 300, 345, 380, 394, 406, 417, 428, 440, 462, 520];
   const drops = small ? [0, 0.8, 1.7, 2.6, 3.6, 4.6, 5.6, 6.8, 8, 9.4, 11, 12.6, 14.4, 16.4, 18.6, 21, 24, 27, 30, 34] : [0, 0.8, 1.7, 2.6, 3.6, 4.6, 5.6, 6.8, 8, 9.4, 11, 12.6, 14.4, 16.4, 18.6, 21, 22.6, 24.5, 26.5, 28.5, 31, 34, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262];
   const step = small ? 10 : 4;
   /** A tile is laid in pieces short enough for the camera to skip the ones behind it. */
   const PIECES = 4;
   const long = TILE / PIECES;
-  const mat = own(landscape(T, solid(T, !small, { vertexColors: true }), { dry: 0xb39a55, soil: 0x9a5f3c, rock: 0x94775b, dryness: 0.44, bare: 0.3, bump: 1.2 }));
+  const mat = own(landscape(T, solid(T, !small, { vertexColors: true }), { dry: 0xb39a55, soil: 0x9a5f3c, rock: 0x94775b, dryness: 0.44, bare: 0.3, bump: 1.2, crag: edge + 328 }));
   mat.userData.wet = 0.15;
   const kit = own(createTreeKit(T));
   const [scrub, straw, red, moss, iceplant, stone] = [0x45592f, 0x8c8449, 0x8a5b3f, 0x5f7335, 0x7d7a3a, 0xa8977d].map((c) => new T.Color(c));
   const soil = new T.Color(0x7a5a38);
   const trailDirt = new T.Color(0xd9c194);
   const c = new T.Color();
+  /* Inland rock is grayer than the cliffs the sea cuts. */
+  const wallGray = new T.Color(0.7, 0.84, 1.02);
   const build = (n: number) => {
     const g = new T.Group();
     const [pos, col, idx]: number[][] = [[], [], []];
@@ -133,6 +175,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         if (out > 12 && cleared(out, z)) c.lerp(soil, 0.85);
         else if (out < 12 && out > 2.5) c.lerp(red, 0.75 * smooth(0.3, 0.6, wrap(out, z, 30, 41)));
         if (out <= 2.6) c.lerp(red, 0.5).multiplyScalar(1.15);
+        if (out > 380) c.lerp(stone, smooth(385, 415, out) * (0.72 + 0.28 * wrap(out * 2, z, 30, 23))).multiplyScalar(0.86 + 0.14 * Math.sin(landHeight(out, z) * 0.35)).multiply(wallGray);
         col.push(c.r, c.g, c.b);
         if (k && i) {
           const a = k * cols.length + i;
@@ -187,6 +230,22 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     return near + (c - near) * u + (far - c) * w;
   };
   const pieces = Array.from({ length: PIECES }, (_, n) => build(n));
+  /* Each piece worked out its light alone, so share it along the joins or the hillside shows a hard line there. */
+  const faces = pieces.map((g) => (g.children[0] as THREE.Mesh).geometry.attributes.normal);
+  const last = Math.round(long / step);
+  faces.forEach((here, n) => {
+    const next = faces[(n + 1) % PIECES];
+    let from = 0;
+    for (const wide of [cols.length, drops.length]) {
+      for (let i = 0; i < wide; i++) {
+        const [a, b] = [from + last * wide + i, from + i];
+        const sum = new T.Vector3(here.getX(a) + next.getX(b), here.getY(a) + next.getY(b), here.getZ(a) + next.getZ(b)).normalize();
+        here.setXYZ(a, sum.x, sum.y, sum.z);
+        next.setXYZ(b, sum.x, sum.y, sum.z);
+      }
+      from += (last + 1) * wide;
+    }
+  });
 
   /* ---- what grows on it */
   const obj = new T.Object3D();
@@ -207,7 +266,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
         if (p.out < 0 && cliffTrail(-p.out - across, p.z - n * long).w > 0.6) continue;
         /* Nor in a field or through a house. */
         for (let tries = 0; p.out > 0 && cleared(p.out, p.z - n * long) && tries < 8; tries++) p = where();
-        if (p.out > 0 && cleared(p.out, p.z - n * long)) continue;
+        if (p.out > 0 && (cleared(p.out, p.z - n * long) || pathGap(p.out, p.z - n * long) < 2.2 || viewOver(p.out, p.z - n * long) < 6)) continue;
         /* Nor on an overlook, or close enough to one to hang over it. */
         if (p.out < 0 && onOverlook(-p.out - edge, p.z - n * long, 1.6)) continue;
         const [s, tall] = size(p.out);
@@ -246,10 +305,12 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   plant([[brush[0], kit.leaves]], Math.round(130 * k), lip(1.2, 9), () => [0.35 + rand() * 0.55, 0.65], [0xa9b45c, 0xc4b860, 0xd8875a, 0x8fa552], 0.2);
   plant([[own(boulderGeometry(T)), own(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))]], Math.round(90 * k), lip(1.4, 24), () => [0.25 + rand() ** 2 * 1.9, 0.85], [0xb7a68c, 0x9a8871, 0xc6b595, 0x857462], 0.35);
   plant([[kit.parts.cypress.bark, kit.bark], [kit.parts.cypress.leaves, kit.leaves]], Math.max(1, Math.round(4 * k)), lip(3, 9), () => [0.6 + rand() * 0.35, 0.8 + rand() * 0.2], [0xffffff, 0xe6f0d0, 0xd2e4c4], 0.12, true);
-  /* Far up the slope the same brush is only a rounded lump. */
-  const lump = own(new T.IcosahedronGeometry(1, 0));
+  /* Up beside the footpaths too, where somebody on foot stands right next to it. */
+  plant([[brush[0], kit.leaves]], Math.round(210 * k), () => spot(55, 165), () => [1.3 + rand() * 1.7, 0.7 + rand() * 0.3], green);
+  /* Past those the same brush is only a rounded lump. */
+  const lump = own(new T.IcosahedronGeometry(1, 1));
   const lumpMat = own(new T.MeshLambertMaterial({ color: 0xffffff, flatShading: false }));
-  plant([[lump, lumpMat]], Math.round(620 * k), () => spot(52, 255), () => [1.4 + rand() * 2.6, 0.6 + rand() * 0.3], [0x3c5029, 0x4d6433, 0x6d7440, 0x33482a, 0x837d45], 0.2);
+  plant([[lump, lumpMat]], Math.round(420 * k), () => spot(160, 330), () => [1.4 + rand() * 2.6, 0.6 + rand() * 0.3], [0x3c5029, 0x4d6433, 0x6d7440, 0x33482a, 0x837d45], 0.2);
   /* ---- forest with distance detail. Trees by the road are the full tree close up and a picture of the
      same tree, same size, farther off. The forest up on the hill is never close, so it is all pictures.
      Each tree always uses its nearest copy along the repeating tile. */
@@ -300,13 +361,13 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     }
   }
   const trees: Tree[] = [];
-  const free = (out: number): number => {
+  const free = (out: number, tall: number): number => {
     let z = rand() * TILE;
-    for (let n = 0; n < 9 && cleared(out, z, 2.5); n++) z = rand() * TILE;
+    for (let n = 0; n < 14 && (cleared(out, z, 2.5) || pathGap(out, z) < 2.4 || viewOver(out, z) < tall); n++) z = rand() * TILE;
     return z;
   };
   const addTree = (out: number, kind: TreeKind, near: boolean, s: number, sy: number, sink: number) =>
-    trees.push({ out, x: -edge - out, z0: free(out), yaw: rand() * 6.283, s, sy, sink, near, kind, tier: -1, slot: -1, lastZ: NaN });
+    trees.push({ out, x: -edge - out, z0: free(out, kit.parts[kind].height * s * sy), yaw: rand() * 6.283, s, sy, sink, near, kind, tier: -1, slot: -1, lastZ: NaN });
   /* Near the road: the kit's own species, as before. */
   for (const [kind, count, from, to, s0] of [
     ["cypress", 88, 7, 42, 1.15],
@@ -321,7 +382,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   /* The forest that climbs the hills: four kinds of picture. */
   for (let v = 0; v < 4; v++) {
     const [lo, hi] = spans[v];
-    for (let i = 0, n = Math.round(1000 * k); i < n; i++) addTree(100 + rand() ** 1.15 * 420, KINDS[v], false, (lo + rand() * (hi - lo)) / kit.parts[KINDS[v]].height, 1, 0.28);
+    for (let i = 0, n = Math.round(1000 * k); i < n; i++) addTree(100 + rand() ** 1.15 * 285, KINDS[v], false, (lo + rand() * (hi - lo)) / kit.parts[KINDS[v]].height, 1, 0.28);
   }
   const NEAR_D = small ? 45 : 75;
   const m4 = new T.Matrix4();

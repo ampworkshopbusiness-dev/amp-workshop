@@ -1,4 +1,6 @@
+import { type Seat, seatsWithin } from "../benches";
 import type { TimeOfDay } from "../../config/rooms";
+import { choppy } from "../chop";
 import { lowSun } from "../sunlight";
 import type { RoadCar } from "./pack";
 import type * as THREE from "three";
@@ -8,10 +10,12 @@ import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
 import { landscape, solid } from "../terrain";
 import { createRanges } from "../ranges";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
+import { copy } from "../../data/copy";
+import { trailside } from "../trailside";
 import { createTreeKit, tallTrunk } from "../trees";
-import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, EDGE_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain } from "./layout";
+import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, EDGE_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain, type Tree } from "./layout";
 import { createReflectors } from "./reflect";
-import { Sheet } from "../sheet";
+import { boxInto, Sheet } from "../sheet";
 import { createTown } from "./town";
 import { createViews } from "./views";
 import { CREEK_HALF, shoreOf } from "./wild";
@@ -44,16 +48,6 @@ export async function loadMountain(): Promise<Mountain> {
 
 
 /** A box standing on `at`, turned with the road. */
-const boxInto = (sheet: Sheet, at: RGB, yaw: number, size: RGB, c: RGB) => {
-  const [cs, sn] = [Math.cos(yaw), Math.sin(yaw)];
-  const p = (x: number, y: number, z: number): RGB => [at[0] + x * size[0] * cs - z * size[2] * sn, at[1] + y * size[1], at[2] + x * size[0] * sn + z * size[2] * cs];
-  const H = 0.5;
-  sheet.quad(p(-H, 0, H), p(H, 0, H), p(H, 1, H), p(-H, 1, H), undefined, c);
-  sheet.quad(p(H, 0, -H), p(-H, 0, -H), p(-H, 1, -H), p(H, 1, -H), undefined, c);
-  sheet.quad(p(H, 0, H), p(H, 0, -H), p(H, 1, -H), p(H, 1, H), undefined, c);
-  sheet.quad(p(-H, 0, -H), p(-H, 0, H), p(-H, 1, H), p(-H, 1, -H), undefined, c);
-  sheet.quad(p(-H, 1, H), p(H, 1, H), p(H, 1, -H), p(-H, 1, -H), undefined, c);
-};
 
 /**
  * Big Basin Way drawn a stretch at a time around the rider: pavement, cut banks, signs
@@ -299,7 +293,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       }
     }
   });
-  const waterMat = own(new T.MeshPhongMaterial({ map: rippleTex, vertexColors: true, specular: 0x7fa3b4, shininess: 70, transparent: true, opacity: 0.88, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -20 }));
+  const waterClock = { value: 0 };
+  const waterMat = choppy(own(new T.MeshPhongMaterial({ map: rippleTex, vertexColors: true, specular: 0x7fa3b4, shininess: 70, transparent: true, opacity: 0.88, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -20 })), waterClock);
   const FAR_OAKS = ["oak", "madrone", "fir", "liveoak", "cypress"] as const;
   const far = kit.pictures({
     redwood: { bark: trunk, leaves: [boughs, lower] },
@@ -327,6 +322,15 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const mixed = floor.map((c, i) => c + ([0.27, 0.2, 0.14][i] - c) * rock);
     const soft: RGB = [0.56, 0.4, 0.17];
     return mixed.map((c, i) => ([0.5, 0.39, 0.22][i] * (1 - g) + c * g) * (1 - sand) + soft[i] * sand) as RGB;
+  };
+  const seat = (t: Tree, size: number) => m4.compose(v.set(t.x, t.y - 0.1, t.z), q.setFromEuler(e.set(0, t.yaw, 0)), sv.set(t.k * size, t.k * size * (0.9 + (t.yaw % 0.4)), t.k * size));
+  const plantAll = (into: Chunk, list: Tree[], g: THREE.BufferGeometry, m: THREE.Material, size: number) => {
+    if (!list.length) return;
+    const mesh = new T.InstancedMesh(g, m, list.length);
+    list.forEach((t, i) => mesh.setMatrixAt(i, seat(t, size)));
+    mesh.computeBoundingSphere();
+    into.geos.push(mesh);
+    into.group.add(mesh);
   };
   const buildChunk = (index: number): Chunk => {
     const group = new T.Group();
@@ -477,14 +481,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
 
     /* Trees */
     const trees = [index * 2, index * 2 + 1].flatMap((k) => map.treesIn(k));
-    const stand = (list: typeof trees, g: THREE.BufferGeometry, m: THREE.Material, size: number) => {
-      if (!list.length) return;
-      const mesh = new T.InstancedMesh(g, m, list.length);
-      list.forEach((t, i) => mesh.setMatrixAt(i, m4.compose(v.set(t.x, t.y - 0.1, t.z), q.setFromEuler(e.set(0, t.yaw, 0)), sv.set(t.k * size, t.k * size * (0.9 + (t.yaw % 0.4)), t.k * size))));
-      mesh.computeBoundingSphere();
-      geos.push(mesh);
-      group.add(mesh);
-    };
+    const stand = (list: Tree[], g: THREE.BufferGeometry, m: THREE.Material, size: number) => plantAll({ group, geos }, list, g, m, size);
     const near = trees.filter((t) => t.near && t.kind === "oak" && high);
     FAR_OAKS.forEach((kind, i) => {
       const some = near.filter((_, n) => n % FAR_OAKS.length === i);
@@ -522,6 +519,10 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     return { group, geos };
   };
 
+  /** A wild oak is always the same kind of oak, in its picture and close up. */
+  const oakOf = (t: Tree) => FAR_OAKS[Math.floor(t.yaw * 10) % FAR_OAKS.length];
+  const oakSize = (kind: (typeof FAR_OAKS)[number]) => (kind === "fir" ? 0.9 : 1.2);
+
   /* ---- hills under it all, in squares */
   const buildTile = (tx: number, tz: number): Chunk => {
     const s = new Sheet();
@@ -547,6 +548,11 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const group = new T.Group();
     group.add(new T.Mesh(g, hillMat));
     const geos: Chunk["geos"] = [g];
+    /* The forest beyond the roadside, as pictures. The few you walk up to get real bark from `closeWoods`. */
+    const wild = map.wildIn(tx, tz);
+    const tile: Chunk = { group, geos };
+    plantAll(tile, wild.filter((t) => t.kind === "redwood"), far.cards.redwood, far.mat, 1);
+    for (const kind of FAR_OAKS) plantAll(tile, wild.filter((t) => t.kind === "oak" && oakOf(t) === kind), far.cards[kind], far.mat, oakSize(kind));
     const inside = (p: { x: number; z: number }) => Math.floor(p.x / TILE) === tx && Math.floor(p.z / TILE) === tz;
     const water = new Sheet();
     const [deep, shallow]: RGB[] = [[0.03, 0.15, 0.2], [0.14, 0.36, 0.37]];
@@ -566,6 +572,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     for (const c of map.wild.creeks) {
       if (!inside(c.points[0])) continue;
       let before: number[] | null = null;
+      let along = 0;
       /* Water never runs uphill: it shows from the top of the lake's rim, on the way down. */
       const tops = c.points.slice(0, 7).map((q) => map.heightAt(q.x, q.z));
       for (let i = tops.indexOf(Math.max(...tops)); i + 1 < c.points.length; i++)
@@ -580,10 +587,11 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
             const [vx, vz] = [x - Math.sin(a) * wide * k, z + Math.cos(a) * wide * k];
             /* Over any hump in the bed, so the ground never pokes through. */
             const bed = Math.max(...[[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].map(([ox, oz]) => map.heightAt(vx + ox, vz + oz)));
-            return water.vert([vx, bed + 0.08, vz], vx / 5, vz / 5, Math.abs(k) > 0.9 ? [0.3, 0.45, 0.44] : shallow);
+            return water.vert([vx, bed + 0.08, vz], k * 0.5, -along / 9, Math.abs(k) > 0.9 ? [0.3, 0.45, 0.44] : shallow);
           });
           if (before) for (const k of [0, 1, 2, 3]) water.idx.push(before[k], before[k + 1], row[k + 1], before[k], row[k + 1], row[k]);
           before = row;
+          along += Math.hypot(q.x - p.x, q.z - p.z) / 4;
         }
     }
     if (water.idx.length) {
@@ -603,6 +611,55 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const last = Math.ceil(map.length / CHUNK) - 1;
   /* Loaded to just past the fog, so nothing is seen to appear. */
   const AHEAD = high ? Math.ceil(4.5 * further()) : 3;
+  /* ---- footpaths: worn earth on the ground, a sign where each leaves the road, and a bench at the top */
+  const pathMat = own(solid(T, high, { map: dirtTex, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  /** The ground as the squares draw it, in flat triangles, where that is higher than what the wheels feel. */
+  const drawnAt = (x: number, z: number) => {
+    const [i, j] = [Math.floor(x / GRID), Math.floor(z / GRID)];
+    const [u, w] = [x / GRID - i, z / GRID - j];
+    const at = (a: number, b: number) => map.heightAt((i + a) * GRID, (j + b) * GRID);
+    const [right, below] = [at(1, 0), at(0, 1)];
+    const flat = u + w < 1 ? at(0, 0) * (1 - u - w) + right * u + below * w : at(1, 1) * (u + w - 1) + right * (1 - w) + below * (1 - u);
+    return Math.max(flat, map.heightAt(x, z));
+  };
+  const paths = map.trails.lines.map(({ name, line }, n) => {
+    const group = trailside(T, { line, rest: map.rests[n], ground: map.heightAt, drawn: drawnAt, path: pathMat, plain: farMat, own, sign: (miles) => nameMat(copy.labs.ride.mountain.trails[name], miles) });
+    root.add(group);
+    return { group, mid: line[Math.floor(line.length / 2)], reach: line.length * 0.8 };
+  });
+  /* Full trees in place of the pictures you could touch. */
+  const closeParts: [(t: Tree) => boolean, THREE.BufferGeometry, THREE.Material, number][] = [
+    [(t) => t.kind === "redwood", trunk, kit.bark, 1],
+    ...(high ? ([[(t) => t.kind === "redwood", lower, kit.leaves, 1]] as [(t: Tree) => boolean, THREE.BufferGeometry, THREE.Material, number][]) : []),
+    ...FAR_OAKS.map((kind): [(t: Tree) => boolean, THREE.BufferGeometry, THREE.Material, number] => [(t) => t.kind === "oak" && oakOf(t) === kind, kit.parts[kind].bark, kit.bark, oakSize(kind)]),
+  ];
+  const CLOSE = 24;
+  const closeWoods = closeParts.map(([is, g, m, size]) => {
+    const mesh = own(new T.InstancedMesh(g, m, CLOSE));
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return { is, mesh, size };
+  });
+  let closeAt = "";
+  const walkWoods = (x: number, z: number) => {
+    const here = `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
+    if (here === closeAt) return;
+    closeAt = here;
+    const near: Tree[] = [];
+    const [i, j] = [Math.floor(x / TILE), Math.floor(z / TILE)];
+    if (Math.abs(map.locate(x, z).d) > 50)
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (Math.hypot(Math.max(0, (i + a) * TILE - x, x - (i + a + 1) * TILE), Math.max(0, (j + b) * TILE - z, z - (j + b + 1) * TILE)) < 55) near.push(...map.wildIn(i + a, j + b).filter((t) => Math.hypot(t.x - x, t.z - z) < 55));
+    near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    for (const c of closeWoods) {
+      const some = near.filter(c.is).slice(0, CLOSE);
+      some.forEach((t, n) => c.mesh.setMatrixAt(n, seat(t, c.size)));
+      c.mesh.count = some.length;
+      c.mesh.visible = some.length > 0;
+      c.mesh.instanceMatrix.needsUpdate = some.length > 0;
+    }
+  };
+
   const REACH = high ? 400 * further() : 290;
   /* A hairpin's other leg can be a long way off by road and still right there through the trees. */
   let beside = new Set<number>();
@@ -879,6 +936,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const carsBeside: Obstacle[] = map.parked.flatMap((c) => [-1.5, 0, 1.5].map((k): Obstacle => ({ x: c.x + Math.sin(c.yaw) * k, z: c.z - Math.cos(c.yaw) * k, r: 0.86, kind: "prop", what: "car", h: c.y + 1.4 })));
   for (const p of map.lots.flatMap(map.lotThings)) carsBeside.push({ x: p.x, z: p.z, r: p.what === "bench" ? 0.7 : 0.25, kind: "prop", h: p.y + (p.what === "bench" ? 0.9 : 1.4) });
   carsBeside.push(...town.solids);
+  const seats: Seat[] = [...map.lots.flatMap(map.lotThings).filter((p) => p.what === "bench"), ...map.rests.flatMap((p) => p ?? [])];
   /* What stands in a patch never changes, and a crash asks for it hundreds of times a frame. */
   const standingAs = new WeakMap<object, Obstacle[]>();
   const near = (x: number, z: number): Obstacle[] => {
@@ -929,11 +987,17 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       drive(x, z, dt);
       const open = views.step(x, z);
       town.step(x, z);
+      walkWoods(x, z);
+      for (const p of paths) p.group.visible = Math.hypot(p.mid.x - x, p.mid.z - z) < p.reach + REACH;
       if (open !== sees) (sees = open), clearAir();
       for (const l of laybys.values()) l.group.visible = Math.hypot(l.x - x, l.z - z) < LAYBY * 0.6 + 300;
+      waterClock.value = now;
       rippleTex.offset.set(now * 0.02, now * 0.05);
     },
     collides: (x, z, r) => map.collides(x, z, r),
+    roofAt: (x, z) => map.roofAt(x, z),
+    roadNear: (x, z) => map.roadNear(x, z),
+    seatsNear: (x, z, r) => seatsWithin(seats, x, z, r),
     inWater: (x, z) => map.inWater(x, z),
     outOfBounds: map.outOfBounds,
     heightAt: (x, z) => map.heightAt(x, z),

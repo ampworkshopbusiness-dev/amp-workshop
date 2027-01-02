@@ -500,6 +500,12 @@
 /* Getting off, getting on, and a new bike: small, above the battery, clear of the thumbs. */
 .ride-foot { display: flex; gap: 8px; margin-bottom: 4px; pointer-events: auto; }
 .ride-foot .ride-btn { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* First person, on foot or on the bike: a small dot where you are looking. */
+.ride-dot { position: absolute; left: 50%; top: 50%; z-index: 6; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: rgb(255 255 255 / 0.92); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45); pointer-events: none; opacity: 0; transition: transform 140ms ease-out, background-color 140ms ease-out; }
+/* On something a click would use. */
+.ride-dot[data-aim="on"] { background: #ffd34d; transform: scale(2.4); }
+.ride-dot[data-view="first"], .ride-root[data-foot] .ride-dot { opacity: 1; }
+.ride-root[data-down]:not([data-foot]) .ride-dot { opacity: 0; }
 /* Under the sea: a blue gradient from the bright surface down to the dark depths. */
 .ride-water { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 240ms ease-out; background: linear-gradient(180deg, rgb(5, 30, 66) 0%, rgb(3, 18, 44) 30%, rgb(1, 10, 26) 60%, rgb(1, 5, 12) 100%); }
 .ride-water[data-on="1"] { opacity: var(--wet, 0.8); transition: opacity 320ms ease-in; }

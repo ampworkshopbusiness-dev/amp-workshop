@@ -34,10 +34,16 @@ export type FootGroundKind = "road" | "walk" | "dirt" | "grass";
 /** Off the bike: boots, the toolbag, and the body meeting the ground. */
 export interface FootSounds {
   step(ground: FootGroundKind, pace: number): void;
+  /** A hand finding its next hold on a wall. */
+  grip(ground: FootGroundKind): void;
   jump(ground: FootGroundKind): void;
   land(ground: FootGroundKind, speed: number): void;
   fall(ground: FootGroundKind, speed: number): void;
   getUp(ground: FootGroundKind): void;
+  /** The kickstand snapping out or back. */
+  stand(): void;
+  /** Heaving a bike up onto its wheels. */
+  lift(): void;
   stroke(): void;
 }
 
@@ -53,6 +59,8 @@ export interface RideAudioFrame {
   paused: boolean;
   /** Crash tumble: silence the loops but keep the master live for the crash one-shot. */
   silent?: boolean;
+  /** Off the bike: no motor or tires, and the place around you carries on. */
+  afoot?: boolean;
   /** Rear tyre slip 0..1 (burnout): raises motor pitch and tyre noise at standstill. */
   slip?: number;
   /** How hot the brakes are, 0..1. Hot pads squeal. */
@@ -695,6 +703,11 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
         /* The toolbag shifts on the back now and then. */
         if (pace > 3 && Math.random() < 0.3) rattle(0.05 * v, 0.05);
       },
+      grip(ground) {
+        scuff(ground, vary(0.35, 0.5), 0);
+        hiss(0.03, 0.14, 1100, 0.12);
+        if (Math.random() < 0.4) rattle(0.06, 0.05);
+      },
       jump(ground) {
         scuff(ground, 0.9, 0);
         hiss(0.02, 0.2, 900, 0.16, true);
@@ -722,6 +735,16 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
           note("triangle", 620 * vary(0.9, 1.1), 410, 0.015, 0.06, 0.28 * v);
           rattle(0.2 * v, 0.1);
         }
+      },
+      stand() {
+        note("triangle", 1250 * vary(0.94, 1.06), 900, 0, 0.05, 0.3);
+        note("sine", 420, 210, 0.01, 0.08, 0.35);
+        rattle(0.08, 0.03);
+      },
+      lift() {
+        hiss(0, 0.5, 700, 0.14, true);
+        rattle(0.16, 0.12);
+        rattle(0.1, 0.7);
       },
       getUp(ground) {
         /* Gloves, two pushes, then a boot planted. Timed to `rising`. */
@@ -886,6 +909,14 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     if (!ctx || !started || paused || muted) {
       /* Keep the context suspended while paused or muted (guards a late resume race). */
       if (ctx && started && (paused || muted)) applyMaster();
+      return;
+    }
+    if (f.afoot) {
+      skidOn = false;
+      bike?.hush();
+      motorGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      tireGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      ambGain?.gain.setTargetAtTime(0.032, ctx.currentTime, 0.4);
       return;
     }
     if (!motorGain || !motorOsc || !whineOsc || !motorCore || !tireFilter || !tireGain || !ambGain) return;

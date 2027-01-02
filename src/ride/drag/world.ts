@@ -1,3 +1,4 @@
+import { type Seat, seatsWithin } from "../benches";
 import type { TimeOfDay } from "../../config/rooms";
 import { lowSun } from "../sunlight";
 import type * as THREE from "three";
@@ -6,11 +7,13 @@ import type { FreeWorld, Obstacle } from "../city/layout";
 import { createRanges } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { copy } from "../../data/copy";
-import { cliffHeight, cliffTrail, createLand, TILE, TRAIL } from "./land";
+import { createCoastTrails } from "./trails";
+import { cliffHeight, cliffTrail, createLand, TILE, TRAIL, WALL } from "./land";
 import { createCoastTowns } from "./coastTown";
 import { createOverlooks, onOverlook } from "./overlooks";
 import { createRivers, fallRocks, farCliffs, inRiver, RIVER_HALF, RIVERS } from "./river";
 import { createFish } from "./fish";
+import { createSunrays } from "./sunrays";
 import { createOcean, SEA_REACH } from "./ocean";
 import { createScenery } from "./scenery";
 import { createShoreMat } from "./shore";
@@ -18,7 +21,7 @@ import { createRockFoam, SEA_ROCK } from "./rockFoam";
 import { fileByRoad } from "./near";
 import { createSplash } from "./splash";
 import { createWaves } from "./waves";
-import { bend, DISTANCES, HALF_WIDTH, heading, lifted, rise, ROAD_END, SAND, START, STRIP_LENGTH } from "./layout";
+import { LANE_X, bend, DISTANCES, HALF_WIDTH, heading, lifted, rise, ROAD_END, SAND, START, STRIP_LENGTH } from "./layout";
 
 type Three = typeof import("three");
 const BEHIND = 160;
@@ -230,7 +233,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   living.name = "sea life";
   root.add(living);
   const splash = createSplash(T, living, SEA);
-  const fish = createFish(T, living, { sea: SEA, shoreX: OUT + SHORE_X, fromZ: 120, toZ: -STRIP_LENGTH - 150, small });
+  const fish = createFish(T, living, { sea: SEA, shoreX: OUT + SHORE_X, fromZ: 120, toZ: -STRIP_LENGTH - 150, small, bed: (x, z) => groundAt(x, z) });
+  const rays = createSunrays(T, living, { sea: SEA, small, water: ocean.uniforms });
   const road = paint(512, 512, (g) => {
     g.fillStyle = "#83868a";
     g.fillRect(0, 0, 512, 512);
@@ -573,7 +577,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     scatter(land.brush[1], land.kit.leaves, cover);
   }
 
-  blockers.push(...createOverlooks(T, root, own, land.brush[1], land.kit.leaves));
+  const lookouts = createOverlooks(T, root, own, land.brush[1], land.kit.leaves);
+  blockers.push(...lookouts.solid);
 
   const towns = createCoastTowns(T, root, { high: !small, own, paint });
   blockers.push(...towns.solids);
@@ -620,17 +625,26 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const dry: THREE.Object3D[] = [];
   const UNDER = new Set(["ocean", "sea life"]);
   let bgAbove = 0x0a1016;
-  const DEEP = 0x010811;
-  /* Under the surface everything ahead and below turns to dark water: a short fog, dark background,
+  /** Dark water at night. By day the sun still gets down there. */
+  const deep = new T.Color();
+  let sight = 5;
+  /* Under the surface everything ahead and below turns to dark water: a short fog, the same color behind,
      no sky and no far ranges, so no light blue shows through anywhere. */
   const setWet = (wet: boolean) => {
     wantWet = wet;
     if (wet === sunk) return;
     sunk = wet;
+    rays.show(wet);
+    if (wet) {
+      const day = ocean.uniforms.seaDay.value > 0;
+      sight = day ? 15 : 6;
+      deep.setHex(day ? 0x0a4560 : 0x020c18).multiplyScalar(day ? ocean.uniforms.seaLight.value : 1);
+      ocean.uniforms.seaHaze.value.set(deep.r, deep.g, deep.b, sight);
+    }
     ocean.uniforms.seaUnder.value = wet ? 1 : 0;
     /* The ranges are children of the sky, so they hide with it. */
     sky.visible = !wet;
-    /* You see five meters down there. Everything up on land would still be drawn, all of it, behind solid dark water. */
+    /* You see a few meters down there. Everything up on land would still be drawn, all of it, behind solid dark water. */
     for (const o of root.children) {
       if (o === shore || o === sky || UNDER.has(o.name)) continue;
       if (wet && o.visible) dry.push(o);
@@ -641,15 +655,15 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     if (scene.background instanceof T.Color) {
       if (wet) {
         bgAbove = scene.background.getHex();
-        scene.background.setHex(DEEP);
+        scene.background.copy(deep);
       } else scene.background.setHex(bgAbove);
     }
     const f = scene.fog;
     if (f instanceof T.Fog) {
       if (wet) {
-        f.color.setHex(DEEP);
+        f.color.copy(deep);
         f.near = 0.2;
-        f.far = 5;
+        f.far = sight;
       } else {
         f.color.setHex(fogColor);
         f.near = fogNear;
@@ -748,6 +762,9 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const groundAt = (x: number, z: number): number => lifted(planAt(x - bend(z), z), z);
   const rivers = createRivers(T, root, { small, edge: E, beachAt: OUT + E, sea: SEA, rock: stackMat, rand, own, paint, planAt });
   blockers.push(...rivers.solids);
+  const paths = createCoastTrails(T, root, { small, edge: E, ground: groundAt, own, paint });
+  blockers.push(...paths.solids);
+  const seats: Seat[] = [...lookouts.seats, ...towns.seats, ...paths.seats];
   setDaylight("day");
   const legs = [-1.4, ...DISTANCES.map((d) => -d.meters), -STRIP_LENGTH + 700].flatMap((z) => [-1, 1].map((side) => ({ x: side * (HALF_WIDTH + 0.8) + bend(z), z, r: 0.3, kind: "prop" as const })));
   const box = { x1: bounds.minX, z1: bounds.minZ, x2: bounds.maxX, z2: bounds.maxZ };
@@ -777,11 +794,15 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     },
     splash: (x, z, power) => splash.splash(x, z, power),
     waterTop: SEA,
+    waterAt: (x, z) => SEA + waves.up(x - bend(z) - OUT - E - 20, z, ocean.uniforms.seaClock.value),
     setUnderwater: (on: boolean) => setWet(on),
     roar: (z = 0) => Math.min(1, waves.roar() + 0.8 * rivers.roar(z)),
     collides: (x, z, r) => towns.hit(x, z, r),
+    roofAt: (x, z) => towns.roofAt(x, z),
+    seatsNear: (x, z, r) => seatsWithin(seats, x, z, r),
+    roadNear: (_x, z) => ((at) => ({ x: bend(at) + LANE_X, z: at, yaw: 0 }))(Math.max(-ROAD_END + 20, Math.min(0, z))),
     inWater: (x, z) => x - bend(z) > E && groundAt(x, z) <= SEA,
-    outOfBounds: (x, z) => inRiver(z, x - bend(z)) > 5,
+    outOfBounds: (x, z) => inRiver(z, x - bend(z)) > 5 || bend(z) - x > E + WALL + 12,
     heightAt: groundAt,
     surfaceAt: (x, z) => (Math.abs(x - bend(z)) <= HALF_WIDTH || onOverlook(x - bend(z), z) || towns.paved(x - bend(z), z) ? "road" : "dirt"),
     sampleMinimap: () => ({ roads: [], bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
@@ -801,6 +822,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     districtAt: () => "Drag strip",
     dispose() {
       fish.dispose();
+      rays.dispose();
       splash.dispose();
       waves.dispose();
       ocean.dispose();

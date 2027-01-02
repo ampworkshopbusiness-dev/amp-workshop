@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { FOAM_GLSL, SWELL_GLSL } from "./foam";
+import { FOAM_GLSL, seaUpAt, SWELL_GLSL } from "./foam";
 import { SEA_GLSL } from "./ocean";
 
 type Three = typeof import("three");
@@ -51,7 +51,10 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
           /* From below the sheet is the dark underside of the sea, not the sunny top. Nothing else is worked out:
              down there it covers the whole screen. */
           float froth = smoothstep(0.35, 0.8, texture2D(seaNoise, vSea * 0.021 + vec2(seaClock * 0.004, 0.0)).g);
-          gl_FragColor = vec4(seaUnderColor(vAt, froth * 0.4), 1.0);
+          /* The day shines through in moving flecks overhead. */
+          vec2 flecks = texture2D(seaFoam, vSea * 0.21 + seaClock * vec2(0.03, 0.019)).rg;
+          float near = exp(-distance(cameraPosition, vAt) * 0.2);
+          gl_FragColor = vec4(seaUnderColor(vAt, froth * 0.4) + seaShoal * smoothstep(0.3, 0.9, flecks.r * 0.6 + flecks.g * 0.5) * near * (0.25 + 1.1 * seaDay) * seaLight, 1.0);
           #include <colorspace_fragment>
           return;
         }
@@ -111,6 +114,26 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
     wide: cols[cols.length - 1] - 3,
     /** Its two ends beside a rider at `z`. */
     span: (z: number): [number, number] => [Math.round(z / gap) * gap + near - 4, Math.round(z / gap) * gap - rows * gap + near + 4],
+    /**
+     * How high the sheet is drawn, `d` out from the shore line. The swell is only worked out at the sheet's corners and runs flat
+     * between them, so a swimmer held up by the exact swell would have the water over their eyes.
+     */
+    up: (d: number, z: number, clock: number) => {
+      let i = 1;
+      while (i < cols.length - 1 && cols[i] < d) i++;
+      const u = Math.min(1, Math.max(0, (d - cols[i - 1]) / (cols[i] - cols[i - 1])));
+      const row = (near - z) / gap;
+      const j = Math.floor(row);
+      const v = row - j;
+      const at = (col: number, r: number) => seaUpAt(cols[col], near - r * gap, clock);
+      const [a, c] = [at(i - 1, j), at(i, j + 1)];
+      if (u > v) {
+        const b = at(i, j);
+        return a + u * (b - a) + v * (c - b);
+      }
+      const b = at(i - 1, j + 1);
+      return a + v * (b - a) + u * (c - b);
+    },
     /** How loud the water is beside the bike, 0 to 1: a soft wash that comes and goes. */
     roar: () => 0.2 + 0.14 * Math.sin((now * Math.PI * 2) / WASH),
     step(z: number, t: number) {

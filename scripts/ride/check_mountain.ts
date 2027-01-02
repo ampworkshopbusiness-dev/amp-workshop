@@ -215,7 +215,7 @@ for (const mps of [8, 12.5, 20, 30]) {
         last = y;
         if (map.inWater(st.x, st.z)) end = "water";
         if (map.outOfBounds(st.x, st.z)) end = "edge";
-        if (Math.abs(map.locate(st.x, st.z)?.d ?? 0) > M.LIMIT) end = "far";
+        if (Math.abs(map.locate(st.x, st.z)?.d ?? 101) > 100) end = "far";
       }
       if (end === "wall") blocked++;
       if (end === "far") far++;

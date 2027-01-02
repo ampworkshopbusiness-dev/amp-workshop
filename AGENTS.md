@@ -99,9 +99,13 @@ of merged `main`, never from a feature branch.
   map needs both, and must run off `clock()`, not `elapsed`. Pickups stay each rider's own. Try it with
   `npx wrangler dev --config rooms/wrangler.toml --port 8790` beside `npm run serve`.
 - **On foot is always first person** (`src/ride/walker.ts`), because there is no rider model to show. Can't crash mode (`god`) never throws the
-  rider: the bike slides, and only the button gets them off.
+  rider: the bike slides, and only the button gets them off. Off the bike is not a crash: `aroundMe` keeps the rain, sky and sounds going.
+- **What you can stand, climb or sit on comes from the map**: `roofAt`, `collides` and `seatsNear` on the world. A new bench goes in `seatsNear`, or
+  the dot never lights it. `waterAt` must be the water as it is drawn (`up` in `src/ride/drag/waves.ts`), or a swimmer sees through the sea.
+- **A mesh you move by hand needs `frustumCulled = false`**, or `src/ride/detail.ts` takes it for scenery and hides it.
 - **The coast is closed at both ends** by a river and a cliff (`src/ride/drag/river.ts`). The only way past is to swim. Trees there are one
   stretch laid again and again, so a new building beside the road needs clear ground (`CLEAR` in `src/ride/drag/land.ts`).
+  Inland both the coast and the mountain end in rock walls (`WALL` in `land.ts`, `rim` in `src/ride/mountain/layout.ts`). Footpaths go between them.
 - **Slow pictures never slow the bike.** `tick` rides lost time in steps of 50 ms and draws the last one, so every change in `frame` goes by `dt`.
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.

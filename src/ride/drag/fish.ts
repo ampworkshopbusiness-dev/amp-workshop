@@ -78,22 +78,27 @@ function finGeometry(T: Three, a: [number, number, number], b: [number, number, 
  * leap, and whales out in deeper water that surface to breathe, blow a spout and dive tail first.
  * A small school also circles under the camera while the view is under water.
  */
-export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; shoreX: number; fromZ: number; toZ: number; small: boolean }) {
+export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; shoreX: number; fromZ: number; toZ: number; small: boolean; bed(x: number, z: number): number }) {
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
   let seed = 7331;
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
   /* ---- small fish */
-  const fishGeo = own(fishGeometry(T, [0x37627a, 0x9cc3d4, 0xe4f0f4]));
+  const fishGeo = own(fishGeometry(T, [0x86a3b4, 0xd9e6ec, 0xffffff]));
   const fishMat = own(new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x162c3c, side: T.DoubleSide }));
   const schools = o.small ? 60 : 120;
   const PER = 6;
-  const CAMERA_FISH = 8;
+  const CAMERA_FISH = o.small ? 45 : 90;
   const fishMesh = own(new T.InstancedMesh(fishGeo, fishMat, schools * PER + CAMERA_FISH));
   fishMesh.frustumCulled = false;
   fishMesh.userData.noShade = true;
   root.add(fishMesh);
+  /* Silver ones mostly, with gold, coral and blue among them. */
+  const coats = [0xbfe3f2, 0xffb02e, 0xbfe3f2, 0xff6f4a, 0x4fa8ff, 0xd8f0f7, 0xffe14d].map((c) => new T.Color(c));
+  for (let i = 0; i < fishMesh.count; i++) fishMesh.setColorAt(i, coats[i % coats.length]);
+  /** Where the school by the swimmer is: it trails after them, so you can swim up to it. */
+  const school = { x: 0, y: 0, z: 0, on: false };
 
   const list: { sx: number; sz: number; r: number; sp: number; ph: number; depth: number; n: number; jump: number; h: number }[] = [];
   for (let i = 0; i < schools; i++) {
@@ -200,8 +205,29 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
   });
 
   /* ---- bubbles: streams rising from the sea bed in the shallows and out in the deeper water */
-  const bubbleGeo = own(new T.IcosahedronGeometry(1, 0));
-  const bubbleMat = own(new T.MeshBasicMaterial({ color: 0xcdeffb, transparent: true, opacity: 0.55, depthWrite: false }));
+  const bubbleGeo = own(new T.IcosahedronGeometry(1, o.small ? 1 : 2));
+  const bubbleMat = own(
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      /* Clear in the middle, bright round the rim, with one glint on top. */
+      vertexShader: `varying vec3 vN; varying vec3 vTo;
+        void main() {
+          vec4 at = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal);
+          vTo = -at.xyz;
+          gl_Position = projectionMatrix * at;
+        }`,
+      fragmentShader: `varying vec3 vN; varying vec3 vTo;
+        void main() {
+          float far = length(vTo);
+          float rim = pow(1.0 - clamp(dot(normalize(vN), vTo / far), 0.0, 1.0), 2.0);
+          float glint = smoothstep(0.9, 0.97, dot(normalize(vN), normalize(vec3(-0.35, 0.75, 0.55))));
+          gl_FragColor = vec4(mix(vec3(0.55, 0.85, 0.95), vec3(1.0), glint), (0.1 + 0.65 * rim + 0.8 * glint) * (1.0 - smoothstep(5.0, 14.0, far)));
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
   const BUBBLES = o.small ? 130 : 280;
   const bubbleMesh = own(new T.InstancedMesh(bubbleGeo, bubbleMat, BUBBLES));
   bubbleMesh.frustumCulled = false;
@@ -247,6 +273,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
     /** `under` is true while the camera is below the surface: a school circles under it. */
     step(now: number, camX: number, camY: number, camZ: number, under: boolean) {
       if (now === last) return;
+      const follow = 1 - Math.exp(-0.9 * Math.min(0.2, Math.max(0, now - last || 0)));
       last = now;
 
       /* ---- fish */
@@ -280,14 +307,25 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
           }
         }
       }
-      /* Under water, a small school keeps circling a little ahead of the camera. */
+      /* Under water, a school keeps the swimmer company, circling out where it can be seen. */
+      if (!under) school.on = false;
+      else {
+        if (!school.on) Object.assign(school, { x: camX, y: camY, z: camZ, on: true });
+        school.x += (camX - school.x) * follow;
+        school.y += (camY - school.y) * follow;
+        school.z += (camZ - school.z) * follow;
+      }
       for (let k = 0; under && k < CAMERA_FISH; k++) {
-        const a = now * 0.55 + k * 0.785;
-        const r = 1.7 + (k % 3) * 0.55;
-        const x = camX + Math.cos(a) * r;
-        const z = camZ - 1.6 + Math.sin(a) * r * 0.8;
-        const y = Math.max(o.sea - 2.4, Math.min(o.sea - 0.35, camY - 0.25 + Math.sin(a * 2 + k) * 0.2));
-        put(fishMesh, i++, x, y, z, a + Math.PI / 2 + 0.35, 0.1 * Math.sin(a * 2), 0.18 * Math.cos(a * 2), 0.36 + (k % 4) * 0.03);
+        const ring = k % 5;
+        const turn = ring % 2 ? -1 : 1;
+        const a = turn * now * (0.3 - ring * 0.045) + Math.floor(k / 5) * 0.16 + ring * 1.7 + Math.sin(k * 7.3) * 0.2;
+        const r = 2.4 + ring * 1.1 + Math.sin(now * 0.4 + k) * 0.35;
+        const x = school.x + Math.cos(a) * r;
+        const z = school.z + Math.sin(a) * r;
+        const top = o.sea - 0.6;
+        const y = Math.min(top, Math.max(o.bed(x, z) + 0.3, school.y + Math.sin(ring * 2.7 + 0.6) * 1.1 + Math.sin(k * 2.7) * 0.45 + Math.sin(now * 0.7 + k) * 0.2));
+        if (y < o.bed(x, z) + 0.1) continue;
+        put(fishMesh, i++, x, y, z, turn > 0 ? -a : Math.PI - a, 0.1 * Math.sin(a * 2), 0.18 * Math.cos(now * 2 + k), 0.26 + ((k * 7) % 5) * 0.06 + ring * 0.03);
       }
       fishMesh.count = i;
       fishMesh.instanceMatrix.clearUpdateRanges();
@@ -313,10 +351,10 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
       for (let b = 0; b < bubbleMesh.count; b++) {
         if (b < nearB) {
           const a = b * 2.39996 + now * 0.22;
-          const r = 0.7 + (b % 5) * 0.6;
+          const r = 0.9 + (b % 5) * 0.7;
           const t = ((((now * (0.35 + (b % 4) * 0.08) + b * 0.37) % 1) + 1) % 1);
-          const y = Math.min(o.sea - 0.08, camY - 1.3 + t * 2.5);
-          put(bubbleMesh, b, camX + Math.cos(a) * r, y, camZ + Math.sin(a) * r, 0, 0, 0, (0.045 + (b % 4) * 0.014) * (0.7 + 0.5 * t));
+          const y = Math.min(o.sea - 0.08, camY - 1.8 + t * 3.6);
+          put(bubbleMesh, b, camX + Math.cos(a) * r, y, camZ + Math.sin(a) * r, 0, 0, 0, (0.012 + (b % 4) * 0.009) * (0.7 + 0.5 * t));
           continue;
         }
         const v = vents[b % VENTS];
@@ -324,7 +362,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
         const t = ((((now * v.sp + v.ph + k * 0.29) % 1) + 1) % 1);
         const x = v.x + bend(v.z) + Math.sin(now * 0.8 + b * 1.7) * 0.14;
         const z = v.z + Math.cos(now * 0.6 + b * 0.9) * 0.14;
-        put(bubbleMesh, b, x, o.sea - v.d + t * (v.d - 0.12), z, 0, 0, 0, (0.05 + (b % 5) * 0.016) * (0.75 + 0.45 * t));
+        put(bubbleMesh, b, x, o.sea - v.d + t * (v.d - 0.12), z, 0, 0, 0, (0.022 + (b % 5) * 0.014) * (0.75 + 0.45 * t));
       }
       if (under) bubbleMesh.instanceMatrix.needsUpdate = true;
 

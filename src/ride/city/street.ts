@@ -97,6 +97,14 @@ export function propHit(x: number, y: number, z: number, pad: number): StreetPro
   return null;
 }
 
+/** Benches still standing within `r` of a point. Three.js turns the other way round from a rider, so the yaw is turned here. */
+export const benchesNear = (x: number, z: number, r: number) =>
+  [-r, r].flatMap((a) => [-r, r].map((b) => [blockIndex(x + a), blockIndex(z + b)] as const))
+    .filter(([a, b], i, all) => all.findIndex(([p, q]) => p === a && q === b) === i)
+    .flatMap(([a, b]) => propsOf(a, b))
+    .filter((p) => p.kind === "bench" && !p.broken && Math.abs(p.x - x) < r && Math.abs(p.z - z) < r)
+    .map((p) => ({ x: p.x, y: p.y, z: p.z, yaw: Math.PI - p.yaw }));
+
 /** Put everything back, for the next ride. */
 export function mendProps(): void {
   for (const list of cache.values()) for (const p of list) p.broken = false;
